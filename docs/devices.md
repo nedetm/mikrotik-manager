@@ -746,7 +746,12 @@ links on any of them. Every lane is always listed in the port table below.
 
 Some models have their layout built in, so the faceplate matches the panel without any setting:
 CRS354-48P-4S+2Q+, CRS510-8XS-2XQ, CRS317-1G-16S+, CRS328-24P-4S+, CCR2216-1G-12XS-2XQ and
-CRS518-16XS-2XQ (#288). Other models use the generic layout.
+CRS518-16XS-2XQ (#288). The CRS328-4C-20S-4S+, CRS326-24S+2Q+, CRS317-1G-16S+ and
+CRS310-1G-5S-4S+ are drawn socket by socket, in the order of the real panel. Other models use the generic layout.
+
+A combo port has two sockets, SFP (**1F**) and copper (**1T**), and only one works at a time. Both are
+drawn, and both select the same port. The link shows on the SFP socket when a module is in it, and
+on the copper one otherwise.
 
 Ports are identified by RouterOS's **factory name**, not their display name, so renaming a port
 to something useful does not move it into the wrong group or cost it its label or position.

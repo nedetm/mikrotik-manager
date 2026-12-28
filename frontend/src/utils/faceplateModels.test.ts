@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles, MODEL_LAYOUTS,
+  lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles, placeOnPanel, MODEL_LAYOUTS,
 } from './faceplateModels';
 
 const nums = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
@@ -62,6 +62,70 @@ describe('arrangeSfp', () => {
   it('CRS317 keeps 16 ports in one row even at a narrow column count', () => {
     const a = arrangeSfp(nums(16), lookupModelLayout('CRS317-1G-16S+'), 4);
     expect(a).toEqual({ kind: 'rows', rows: [nums(16)] });
+  });
+});
+
+describe('placeOnPanel', () => {
+  const named = (prefix: string, n: number) => nums(n).map((i) => ({ name: `${prefix}${i}`, sfp_present: false as boolean | null }));
+  const crs328 = () => [...named('combo', 4), ...named('sfp-sfpplus', 4), ...named('sfp', 20)];
+  const panel328 = lookupModelLayout('CRS328-4C-20S-4S+RM')?.panel;
+  const keys = (blocks: ReturnType<typeof placeOnPanel>) => blocks?.map((b) => b.rows.map((r) => r.map((s) => s.key)));
+
+  it('draws the CRS328-4C-20S-4S+ as its front panel is printed', () => {
+    const blocks = placeOnPanel(panel328, crs328(), []);
+    expect(keys(blocks)).toEqual([
+      [['sfp2', 'sfp4', 'sfp6', 'sfp8'], ['sfp1', 'sfp3', 'sfp5', 'sfp7']],
+      [['sfp10', 'sfp12', 'sfp14', 'sfp16'], ['sfp9', 'sfp11', 'sfp13', 'sfp15']],
+      [['sfp18', 'sfp20', 'combo2-sfp', 'combo4-sfp'], ['sfp17', 'sfp19', 'combo1-sfp', 'combo3-sfp']],
+      [['combo2-copper', 'combo4-copper'], ['combo1-copper', 'combo3-copper']],
+      [['sfp-sfpplus2', 'sfp-sfpplus4'], ['sfp-sfpplus1', 'sfp-sfpplus3']],
+    ]);
+  });
+  it('shows a combo port on the socket in use', () => {
+    const inUse = (present: boolean) => {
+      const ports = crs328();
+      ports[0].sfp_present = present;
+      return placeOnPanel(panel328, ports, [])!.flatMap((b) => b.rows.flat())
+        .filter((s) => s.key.startsWith('combo1-')).map((s) => s.kind === 'port' && [s.label, s.inUse]);
+    };
+    expect(inUse(false)).toEqual([['1F', false], ['1T', true]]);
+    expect(inUse(true)).toEqual([['1F', true], ['1T', false]]);
+  });
+  it('draws the CRS326-24S+2Q+ with its cages 2 over 1 and MGMT last', () => {
+    const ports = [...named('ether', 1), ...named('sfp-sfpplus', 24)];
+    const blocks = placeOnPanel(lookupModelLayout('CRS326-24S+2Q+RM')?.panel, ports, [{ key: 'qsfpplus1' }, { key: 'qsfpplus2' }]);
+    expect(keys(blocks)?.slice(2)).toEqual([
+      [['sfp-sfpplus18', 'sfp-sfpplus20', 'sfp-sfpplus22', 'sfp-sfpplus24'], ['sfp-sfpplus17', 'sfp-sfpplus19', 'sfp-sfpplus21', 'sfp-sfpplus23']],
+      [['qsfpplus2'], ['qsfpplus1']],
+      [['ether1']],
+    ]);
+  });
+  it('draws the CRS317-1G-16S+ as one row in blocks of four, Ethernet last', () => {
+    const ports = [...named('ether', 1), ...named('sfp-sfpplus', 16)];
+    const blocks = keys(placeOnPanel(lookupModelLayout('CRS317-1G-16S+RM')?.panel, ports, []));
+    expect(blocks).toHaveLength(5);
+    expect(blocks!.slice(0, 4).flat(2)).toEqual(nums(16).map((i) => `sfp-sfpplus${i}`));
+    expect(blocks![4]).toEqual([['ether1']]);
+  });
+  it('draws the CRS310-1G-5S-4S+ as one row, Ethernet first', () => {
+    const ports = [...named('ether', 1), ...named('sfp', 5), ...named('sfp-sfpplus', 4)];
+    for (const model of ['CRS310-1G-5S-4S+', 'CRS310-1G-5S-4S+IN']) {
+      expect(keys(placeOnPanel(lookupModelLayout(model)?.panel, ports, []))).toEqual([
+        [['ether1']],
+        [['sfp1', 'sfp2', 'sfp3', 'sfp4', 'sfp5']],
+        [['sfp-sfpplus1', 'sfp-sfpplus2', 'sfp-sfpplus3', 'sfp-sfpplus4']],
+      ]);
+    }
+  });
+  it('places a renamed port by its factory name', () => {
+    const ports = crs328().map((p) => (p.name === 'sfp1' ? { ...p, name: 'uplink', default_name: 'sfp1' } : p));
+    const first = placeOnPanel(panel328, ports, [])![0].rows[1][0];
+    expect(first.kind === 'port' && first.port.name).toBe('uplink');
+  });
+  it('leaves the ports to the grouped layout when they do not match the panel', () => {
+    expect(placeOnPanel(undefined, crs328(), [])).toBeNull();
+    expect(placeOnPanel(panel328, crs328().slice(1), [])).toBeNull();
+    expect(placeOnPanel(panel328, [...crs328(), ...named('ether', 1)], [])).toBeNull();
   });
 });
 

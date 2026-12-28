@@ -19,7 +19,7 @@ import {
   staggerBlocks, chunkRows, resolveColumns, TILE_PX, PORTS_TILE_PX,
   DENSITY_OPTIONS, parseDensity, densityLabel, type Density, type StaggerBlock,
 } from '../../utils/faceplateLayout';
-import { lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles } from '../../utils/faceplateModels';
+import { lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles, placeOnPanel } from '../../utils/faceplateModels';
 import PortGlyph, { glyphKind, GLYPH_WIDTH, GLYPH_SCALE } from './PortGlyph';
 import { useThemeStore } from '../../store/themeStore';
 import {
@@ -98,20 +98,26 @@ function portErrorLine(e: PortErrorSummary): string {
 }
 
 function PortTile({
-  port, selected, hovered, isMember, watts, errors, optic, wholeCage,
+  port, selected, hovered, isMember, watts, errors, optic, wholeCage, label, glyph, unused,
   onClick, onMouseEnter, onMouseLeave, onDoubleClick,
 }: {
   port: SwitchPort; selected: boolean; hovered: boolean; isMember?: boolean; watts?: number;
   errors?: PortErrorSummary; optic?: OpticStatus;
   /** A QSFP cage shown as one port: drawn as the whole cage, not a lane. */
   wholeCage?: boolean;
+  /** One socket of a combo port: its printed label and kind of socket. */
+  label?: string;
+  glyph?: 'sfp' | 'rj45';
+  /** The combo socket that isn't the active one: drawn with no link. */
+  unused?: boolean;
   onClick: (e: React.MouseEvent) => void;
   onMouseEnter: () => void; onMouseLeave: () => void; onDoubleClick: () => void;
 }) {
-  const state = portState(port);
+  const state = unused && port.running && !port.disabled ? 'down' : portState(port);
+  const text = label ?? classifyPort(port).label;
   // Errors outrank the up/down colours: a port can be up and failing (#249).
   // Optics losing light count the same way (red past the threshold, yellow halfway).
-  const errTone = errors?.state === 'alert' || optic?.state === 'alert' ? 'var(--bad)'
+  const errTone = unused ? null : errors?.state === 'alert' || optic?.state === 'alert' ? 'var(--bad)'
     : errors?.state === 'errors' || optic?.state === 'watch' ? 'var(--warn)' : null;
   const problems = [errors?.state ? portErrorLine(errors) : '', optic?.state && optic.reason ? `optic: ${optic.reason}` : '']
     .filter(Boolean).join('; ');
@@ -124,7 +130,7 @@ function PortTile({
   if (portStyle === 'ports') {
     // Drawn ports (#412): the jack or cage, with its label under it. Selection
     // tints the whole tile, so it stays distinct from "up", which is also the accent.
-    const kind = glyphKind(port, wholeCage);
+    const kind = glyph ?? glyphKind(port, wholeCage);
     return (
       <div
         onClick={onClick} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} onDoubleClick={onDoubleClick}
@@ -137,11 +143,11 @@ function PortTile({
           opacity: hovered ? 0.8 : 1, transition: 'opacity 0.1s',
         }}
       >
-        <PortGlyph kind={kind} state={state} tone={errTone} watts={watts} />
+        <PortGlyph kind={kind} state={state} tone={errTone} watts={unused ? undefined : watts} />
         <span style={{
           fontFamily: 'Geist Mono, monospace', fontSize: 11, fontWeight: 600, lineHeight: 1,
           color: selected || state === 'up' ? 'var(--ink)' : 'var(--ink-4)',
-        }}>{classifyPort(port).label}</span>
+        }}>{text}</span>
       </div>
     );
   }
@@ -172,8 +178,8 @@ function PortTile({
           color: selected ? '#ffffff' : errTone,
         }}>!</div>
       )}
-      <span>{classifyPort(port).label}</span>
-      {watts && watts > 0 ? (
+      <span>{text}</span>
+      {!unused && watts && watts > 0 ? (
         <span style={{
           position: 'absolute', bottom: 2, left: 0, right: 0, textAlign: 'center',
           fontSize: 7, fontWeight: 700, color: selected ? '#fff' : '#f59e0b',
@@ -1414,6 +1420,7 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
   const staggered = etherBanks.some((b) => b.bottom.length > 0);
   const sfpArrangement = arrangeSfp(individualSfpPorts, modelLayout, columns);
   const cageGroups: StaggerBlock<QsfpCage>[] | null = modelLayout?.qsfpStacked ? stackCages(qsfpCages) : null;
+  const panelBlocks = placeOnPanel(modelLayout?.panel, [...etherPorts, ...individualSfpPorts], qsfpCages);
   const cageRows = cageGroups
     ? [qsfpCages]
     : chunkRows(qsfpCages, Math.max(1, Math.floor(columns / 4)));
@@ -1592,7 +1599,7 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
                   ))}
                 </select>
               </label>
-              {staggered && <label className="mono text-[11px]" style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--ink-3)' }}
+              {staggered && !panelBlocks && <label className="mono text-[11px]" style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--ink-3)' }}
                 title="Which ports are on the top row, as on this model's front panel">
                 <select
                   value={evenOnTop ? 'even' : 'odd'}
@@ -1623,6 +1630,25 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
                 {deviceModel}
               </div>
             )}
+            {/* A model with its whole panel described: every socket where it is on the box. */}
+            {panelBlocks?.map((block, bi) => (
+              <div key={bi} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                <div className="mono" style={{ fontSize: 10, color: 'var(--ink-4)', letterSpacing: '.1em' }}>{block.label}</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {block.rows.map((row, ri) => (
+                    <div key={ri} style={{ display: 'flex', gap: 4 }}>
+                      {row.flatMap((s) => (s.kind === 'port'
+                        ? [{ key: s.key, port: s.port, wholeCage: false, label: s.label, glyph: s.glyph, unused: !s.inUse }]
+                        : cageTiles(s.cage).map((port, _, all) => ({ key: port.name, port, wholeCage: all.length === 1, label: undefined, glyph: undefined, unused: false }))
+                      )).map(({ key, port, wholeCage, label, glyph, unused }) => (
+                        <PortTile key={key} port={port} wholeCage={wholeCage} label={label} glyph={glyph} unused={unused} selected={selectedPorts.has(port.name)} hovered={hoveredPort === port.name} isMember={bondMemberMap.has(port.name)} watts={poeWattsMap[port.name]} errors={portErrMap[port.name]} optic={opticMap[port.name]} onClick={e => togglePort(port.name, e)} onMouseEnter={() => setHoveredPort(port.name)} onMouseLeave={() => setHoveredPort(null)} onDoubleClick={() => canWrite && openEditPanel(port)} />
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {!panelBlocks && <>
             {/* ETH group — staggered banks, odd above even (or the reverse, #277), wrapping by density */}
             {etherPorts.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
@@ -1723,6 +1749,7 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
             ))}
             </div>
             ))}
+            </>}
           </div>
           {/* Virtual interfaces (bridges, bonds) are not on the front panel, so
               they sit in their own box beside it rather than among the physical
