@@ -19,7 +19,7 @@ import {
   staggerBlocks, chunkRows, resolveColumns, TILE_PX, PORTS_TILE_PX,
   DENSITY_OPTIONS, parseDensity, densityLabel, type Density, type StaggerBlock,
 } from '../../utils/faceplateLayout';
-import { lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles, placeOnPanel } from '../../utils/faceplateModels';
+import { lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles, placeOnPanel, joinBlocks } from '../../utils/faceplateModels';
 import PortGlyph, { glyphKind, GLYPH_WIDTH, GLYPH_SCALE } from './PortGlyph';
 import { useThemeStore } from '../../store/themeStore';
 import {
@@ -1631,21 +1631,32 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
               </div>
             )}
             {/* A model with its whole panel described: every socket where it is on the box. */}
-            {panelBlocks?.map((block, bi) => (
-              <div key={bi} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+            {panelBlocks && joinBlocks(panelBlocks).map((set, si) => (
+              <div key={si} style={{ display: 'flex', gap: 10 }}>
+              {set.map((block, bi) => (
+              <div key={bi} style={{
+                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+                // An outline, which takes no room, so the rows stay in line with the blocks beside it.
+                ...(block.framed ? { outline: '1px solid var(--ink-4)', outlineOffset: 5, borderRadius: 2 } : {}),
+              }}>
                 <div className="mono" style={{ fontSize: 10, color: 'var(--ink-4)', letterSpacing: '.1em' }}>{block.label}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {block.rows.map((row, ri) => (
                     <div key={ri} style={{ display: 'flex', gap: 4 }}>
-                      {row.flatMap((s) => (s.kind === 'port'
-                        ? [{ key: s.key, port: s.port, wholeCage: false, label: s.label, glyph: s.glyph, unused: !s.inUse }]
-                        : cageTiles(s.cage).map((port, _, all) => ({ key: port.name, port, wholeCage: all.length === 1, label: undefined, glyph: undefined, unused: false }))
-                      )).map(({ key, port, wholeCage, label, glyph, unused }) => (
-                        <PortTile key={key} port={port} wholeCage={wholeCage} label={label} glyph={glyph} unused={unused} selected={selectedPorts.has(port.name)} hovered={hoveredPort === port.name} isMember={bondMemberMap.has(port.name)} watts={poeWattsMap[port.name]} errors={portErrMap[port.name]} optic={opticMap[port.name]} onClick={e => togglePort(port.name, e)} onMouseEnter={() => setHoveredPort(port.name)} onMouseLeave={() => setHoveredPort(null)} onDoubleClick={() => canWrite && openEditPanel(port)} />
-                      ))}
+                      {row.map((s) => {
+                        if (s.kind === 'space') return <span key={s.key} style={{ width: 10 }} />;
+                        if (s.kind === 'cage') return cageTiles(s.cage).map((port, _, all) => (
+                          <PortTile key={port.name} port={port} wholeCage={all.length === 1} selected={selectedPorts.has(port.name)} hovered={hoveredPort === port.name} isMember={bondMemberMap.has(port.name)} watts={poeWattsMap[port.name]} errors={portErrMap[port.name]} optic={opticMap[port.name]} onClick={e => togglePort(port.name, e)} onMouseEnter={() => setHoveredPort(port.name)} onMouseLeave={() => setHoveredPort(null)} onDoubleClick={() => canWrite && openEditPanel(port)} />
+                        ));
+                        return (
+                          <PortTile key={s.key} port={s.port} label={s.label} glyph={s.glyph} unused={!s.inUse} selected={selectedPorts.has(s.port.name)} hovered={hoveredPort === s.port.name} isMember={bondMemberMap.has(s.port.name)} watts={poeWattsMap[s.port.name]} errors={portErrMap[s.port.name]} optic={opticMap[s.port.name]} onClick={e => togglePort(s.port.name, e)} onMouseEnter={() => setHoveredPort(s.port.name)} onMouseLeave={() => setHoveredPort(null)} onDoubleClick={() => canWrite && openEditPanel(s.port)} />
+                        );
+                      })}
                     </div>
                   ))}
                 </div>
+              </div>
+              ))}
               </div>
             ))}
             {!panelBlocks && <>

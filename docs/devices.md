@@ -750,7 +750,7 @@ CRS518-16XS-2XQ (#288). The CRS328-4C-20S-4S+, CRS326-24S+2Q+, CRS317-1G-16S+ an
 CRS310-1G-5S-4S+ are drawn socket by socket, in the order of the real panel. Other models use the generic layout.
 
 A combo port has two sockets, SFP (**1F**) and copper (**1T**), and only one works at a time. Both are
-drawn, and both select the same port. The link shows on the SFP socket when a module is in it, and
+drawn, inside a frame as on the unit, and both select the same port. The link shows on the SFP socket when a module is in it, and
 on the copper one otherwise.
 
 Ports are identified by RouterOS's **factory name**, not their display name, so renaming a port

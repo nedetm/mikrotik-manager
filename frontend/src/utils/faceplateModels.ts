@@ -34,12 +34,18 @@ export interface ModelLayout {
 export type PanelSocket =
   | { port: string; combo?: { side: 'sfp' | 'copper'; label: string } }
   /** A QSFP cage, whichever way it's broken out: `qsfpplus1`. */
-  | { cage: string };
+  | { cage: string }
+  /** Room between two sets of sockets in the same block. */
+  | { space: true };
 
 /** Sockets that sit together on the panel, top row first. */
 export interface PanelBlock {
   label: string;
   rows: PanelSocket[][];
+  /** A line printed around the block, as around the combo sockets. */
+  framed?: boolean;
+  /** Right against the block before it, as in the same row of cages. */
+  joined?: boolean;
 }
 
 /** `count` ports from `first` side by side: 1 2 3 4. */
@@ -59,9 +65,9 @@ function comboSide(side: 'sfp' | 'copper'): PanelSocket[][] {
   return [[2, 4], [1, 3]].map((row) => row.map((n) => ({ port: `combo${n}`, combo: { side, label: `${n}${letter}` } })));
 }
 
-/** Two blocks with no gap between them. */
+/** Two sets of sockets in one block, with room between them. */
 function beside(a: PanelSocket[][], b: PanelSocket[][]): PanelSocket[][] {
-  return a.map((row, i) => [...row, ...b[i]]);
+  return a.map((row, i) => [...row, { space: true }, ...b[i]]);
 }
 
 export const MODEL_LAYOUTS: Record<string, ModelLayout> = {
@@ -90,8 +96,8 @@ export const MODEL_LAYOUTS: Record<string, ModelLayout> = {
   'CRS328-4C-20S-4S+': { panel: [
     { label: 'SFP', rows: pairs('sfp', 1, 8) },
     { label: 'SFP', rows: pairs('sfp', 9, 8) },
-    { label: 'SFP · COMBO', rows: beside(pairs('sfp', 17, 4), comboSide('sfp')) },
-    { label: 'COMBO', rows: comboSide('copper') },
+    { label: 'SFP', rows: pairs('sfp', 17, 4) },
+    { label: 'COMBO', framed: true, joined: true, rows: beside(comboSide('sfp'), comboSide('copper')) },
     { label: 'SFP+', rows: pairs('sfp-sfpplus', 1, 4) },
   ] },
   // From MikroTik's front-panel photo.
@@ -135,7 +141,11 @@ export function resolveEvenOnTop(stored: string | null, layout: ModelLayout | un
 export type PlacedSocket<P, C> =
   /** `inUse` is false for the side of a combo port that isn't the active one. */
   | { kind: 'port'; key: string; port: P; label?: string; glyph?: 'sfp' | 'rj45'; inUse: boolean }
-  | { kind: 'cage'; key: string; cage: C };
+  | { kind: 'cage'; key: string; cage: C }
+  | { kind: 'space'; key: string };
+
+/** A panel block with its ports in place. */
+export interface PlacedBlock<P, C> extends Omit<PanelBlock, 'rows'> { rows: PlacedSocket<P, C>[][] }
 
 interface PanelPort { name: string; default_name?: string | null; sfp_present?: boolean | null }
 
@@ -146,15 +156,16 @@ interface PanelPort { name: string; default_name?: string | null; sfp_present?: 
  */
 export function placeOnPanel<P extends PanelPort, C extends { key: string }>(
   panel: PanelBlock[] | undefined, ports: P[], cages: C[],
-): { label: string; rows: PlacedSocket<P, C>[][] }[] | null {
+): PlacedBlock<P, C>[] | null {
   if (!panel) return null;
   const byName = new Map(ports.map((p) => [portBasis(p), p]));
   const byCage = new Map(cages.map((c) => [c.key, c]));
   const used = new Set<string>();
   let missing = false;
-  const blocks = panel.map(({ label, rows }) => ({
-    label,
+  const blocks = panel.map(({ rows, ...block }) => ({
+    ...block,
     rows: rows.map((row) => row.flatMap((s): PlacedSocket<P, C>[] => {
+      if ('space' in s) return [{ kind: 'space', key: 'space' }];
       const name = 'cage' in s ? s.cage : s.port;
       used.add(name);
       if ('cage' in s) {
@@ -178,6 +189,16 @@ export function placeOnPanel<P extends PanelPort, C extends { key: string }>(
   }));
   const extra = [...byName.keys(), ...byCage.keys()].some((n) => !used.has(n));
   return missing || extra ? null : blocks;
+}
+
+/** Blocks in the sets that stay together: a joined block goes with the one before it. */
+export function joinBlocks<B extends { joined?: boolean }>(blocks: B[]): B[][] {
+  const sets: B[][] = [];
+  for (const b of blocks) {
+    if (b.joined && sets.length > 0) sets[sets.length - 1].push(b);
+    else sets.push([b]);
+  }
+  return sets;
 }
 
 export type SfpArrangement<T> =
