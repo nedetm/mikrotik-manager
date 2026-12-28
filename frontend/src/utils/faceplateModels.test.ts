@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles, placeOnPanel, MODEL_LAYOUTS,
+  lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles, placeOnPanel, joinBlocks, MODEL_LAYOUTS,
 } from './faceplateModels';
 
 const nums = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
@@ -76,10 +76,18 @@ describe('placeOnPanel', () => {
     expect(keys(blocks)).toEqual([
       [['sfp2', 'sfp4', 'sfp6', 'sfp8'], ['sfp1', 'sfp3', 'sfp5', 'sfp7']],
       [['sfp10', 'sfp12', 'sfp14', 'sfp16'], ['sfp9', 'sfp11', 'sfp13', 'sfp15']],
-      [['sfp18', 'sfp20', 'combo2-sfp', 'combo4-sfp'], ['sfp17', 'sfp19', 'combo1-sfp', 'combo3-sfp']],
-      [['combo2-copper', 'combo4-copper'], ['combo1-copper', 'combo3-copper']],
+      [['sfp18', 'sfp20'], ['sfp17', 'sfp19']],
+      [
+        ['combo2-sfp', 'combo4-sfp', 'space', 'combo2-copper', 'combo4-copper'],
+        ['combo1-sfp', 'combo3-sfp', 'space', 'combo1-copper', 'combo3-copper'],
+      ],
       [['sfp-sfpplus2', 'sfp-sfpplus4'], ['sfp-sfpplus1', 'sfp-sfpplus3']],
     ]);
+  });
+  it('frames the combo sockets, right against the SFP cages before them', () => {
+    const blocks = placeOnPanel(panel328, crs328(), [])!;
+    expect(blocks.filter((b) => b.framed).map((b) => b.label)).toEqual(['COMBO']);
+    expect(joinBlocks(blocks).map((set) => set.map((b) => b.label))).toEqual([['SFP'], ['SFP'], ['SFP', 'COMBO'], ['SFP+']]);
   });
   it('shows a combo port on the socket in use', () => {
     const inUse = (present: boolean) => {

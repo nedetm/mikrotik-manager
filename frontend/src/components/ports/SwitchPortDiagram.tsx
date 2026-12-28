@@ -27,7 +27,7 @@ import {
   staggerBlocks, chunkRows, resolveColumns, plateColumns, plateScale, TILE_PX, PORTS_TILE_PX,
   DENSITY_OPTIONS, parseDensity, densityLabel, type Density, type StaggerBlock,
 } from '../../utils/faceplateLayout';
-import { lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles, placeOnPanel } from '../../utils/faceplateModels';
+import { lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles, placeOnPanel, joinBlocks } from '../../utils/faceplateModels';
 import PortGlyph, { glyphKind, GLYPH_WIDTH, GLYPH_SCALE } from './PortGlyph';
 import { useThemeStore } from '../../store/themeStore';
 import {
@@ -2330,18 +2330,26 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
               display: 'flex', gap: groupGap, alignItems: 'flex-start',
             }}>
             {/* A model with its whole panel described: every socket where it is on the unit. */}
-            {panelBlocks?.map((block, bi) => (
-              <div key={bi} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+            {panelBlocks && joinBlocks(panelBlocks).map((set, si) => (
+              <div key={si} style={{ display: 'flex', gap: 10 }}>
+              {set.map((block, bi) => (
+              <div key={bi} style={{
+                display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
+                // An outline, which takes no room, so the rows stay in line with the blocks beside it.
+                ...(block.framed ? { outline: '1px solid var(--ink-4)', outlineOffset: 5, borderRadius: 2 } : {}),
+              }}>
                 <div className="mono" style={{ fontSize: 10, color: 'var(--ink-4)', letterSpacing: '.1em' }}>{block.label}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: tileGap }}>
                   {block.rows.map((row, ri) => (
                     <div key={ri} style={{ display: 'flex', gap: tileGap }}>
-                      {row.map((s) => (s.kind === 'cage' ? drawCage(s.cage) : (
+                      {row.map((s) => (s.kind === 'space' ? <span key={s.key} style={{ width: 10 }} /> : s.kind === 'cage' ? drawCage(s.cage) : (
                         <PortTile key={s.key} port={s.port} label={s.label} glyph={s.glyph} unused={!s.inUse} bond={tileBond(s.port)} selected={selectedPorts.has(s.port.name)} hovered={hoveredPort === s.port.name} watts={poeWattsMap[s.port.name]} poe={poeCapable.has(s.port.name)} errors={portErrMap[s.port.name]} optic={opticMap[s.port.name]} onClick={e => togglePort(s.port.name, e)} onMouseEnter={() => setHoveredPort(s.port.name)} onMouseLeave={() => setHoveredPort(null)} onDoubleClick={() => canWrite && openEditPanel(s.port)} />
                       )))}
                     </div>
                   ))}
                 </div>
+              </div>
+              ))}
               </div>
             ))}
             {!panelBlocks && <>
