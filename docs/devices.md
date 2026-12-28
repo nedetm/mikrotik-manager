@@ -961,7 +961,12 @@ anything, yellow when it is, with the watts it's drawing under it (#632).
 
 Some models have their layout built in, so the faceplate matches the panel without any setting:
 CRS354-48P-4S+2Q+, CRS510-8XS-2XQ, CRS317-1G-16S+, CRS328-24P-4S+, CCR2216-1G-12XS-2XQ and
-CRS518-16XS-2XQ (#288). Other models use the generic layout.
+CRS518-16XS-2XQ (#288). The CRS328-4C-20S-4S+, CRS326-24S+2Q+, CRS317-1G-16S+ and
+CRS310-1G-5S-4S+ are drawn socket by socket, in the order of the real panel. Other models use the generic layout.
+
+A combo port has two sockets, SFP (**1F**) and copper (**1T**), and only one works at a time. Both are
+drawn, and both select the same port. The link shows on the SFP socket when a module is in it, and
+on the copper one otherwise.
 
 Ports are identified by RouterOS's **factory name**, not their display name, so renaming a port
 to something useful does not move it into the wrong group or cost it its label or position.
@@ -989,6 +994,7 @@ it's remembered for each device in your browser, and a device you haven't set ye
 choice you made. Next to it, **top row** says which ports are on top: `2 4 6`, as on
 MikroTik's switches, with port 1 at the bottom left (#582), or `1 3 5` if you'd rather (#277). It appears
 when the Ethernet ports sit in two rows, and is remembered per model in your browser. A choice you make there overrides the model's built-in Ethernet layout.
+Neither is shown for a model drawn socket by socket, whose places are fixed.
 
 Selecting a port shows its throughput for the chosen range, in bytes per second (**B/s**) or bits
 per second (**bps**, as WinBox and link speeds show); your choice is remembered in this browser.

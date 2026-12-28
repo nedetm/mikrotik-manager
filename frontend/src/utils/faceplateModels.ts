@@ -9,6 +9,7 @@
  * `etherEvenOnTop`.
  */
 import { chunkRows, staggerBlocks, type StaggerBlock } from './faceplateLayout';
+import { portBasis } from './portClass';
 
 export type SfpLayout =
   /** One unwrapped row, left to right. */
@@ -30,6 +31,42 @@ export interface ModelLayout {
    * than as the last port of the ethernet rows (ether49 on a CRS354, #582).
    */
   mgmtEther?: string[];
+  /** The whole front panel, socket by socket. Replaces the grouped layout. */
+  panel?: PanelBlock[];
+}
+
+/** One socket on the front panel, by RouterOS factory name. */
+export type PanelSocket =
+  | { port: string; combo?: { side: 'sfp' | 'copper'; label: string } }
+  /** A QSFP cage, whichever way it's broken out: `qsfpplus1`. */
+  | { cage: string };
+
+/** Sockets that sit together on the panel, top row first. */
+export interface PanelBlock {
+  label: string;
+  rows: PanelSocket[][];
+}
+
+/** `count` ports from `first` side by side: 1 2 3 4. */
+function line(prefix: string, first: number, count: number): PanelSocket[] {
+  return Array.from({ length: count }, (_, i) => ({ port: `${prefix}${first + i}` }));
+}
+
+/** `count` ports from `first` in two rows, even over odd: 2 4 6 8 over 1 3 5 7. */
+function pairs(prefix: string, first: number, count: number): PanelSocket[][] {
+  const row = (from: number) => Array.from({ length: count / 2 }, (_, i) => ({ port: `${prefix}${from + i * 2}` }));
+  return [row(first + 1), row(first)];
+}
+
+/** combo1-4 as one side of their double sockets, labelled as printed: 2F 4F over 1F 3F. */
+function comboSide(side: 'sfp' | 'copper'): PanelSocket[][] {
+  const letter = side === 'sfp' ? 'F' : 'T';
+  return [[2, 4], [1, 3]].map((row) => row.map((n) => ({ port: `combo${n}`, combo: { side, label: `${n}${letter}` } })));
+}
+
+/** Two blocks with no gap between them. */
+function beside(a: PanelSocket[][], b: PanelSocket[][]): PanelSocket[][] {
+  return a.map((row, i) => [...row, ...b[i]]);
 }
 
 export const MODEL_LAYOUTS: Record<string, ModelLayout> = {
@@ -37,13 +74,41 @@ export const MODEL_LAYOUTS: Record<string, ModelLayout> = {
   // The same front panel without PoE; Ron's screenshot on #582.
   'CRS354-48G-4S+2Q+': { etherEvenOnTop: true, sfp: { rows: 2, evenOnTop: true }, qsfpStacked: true, mgmtEther: ['ether49'] },
   'CRS510-8XS-2XQ': { sfp: { rows: 2, evenOnTop: true }, qsfpStacked: true },
-  'CRS317-1G-16S+': { sfp: { rows: 1 } },
+  // One row in four blocks, the Ethernet port on the right. From MikroTik's
+  // front-panel photo.
+  'CRS317-1G-16S+': { sfp: { rows: 1 }, panel: [
+    ...[1, 5, 9, 13].map((first) => ({ label: 'SFP+', rows: [line('sfp-sfpplus', first, 4)] })),
+    { label: 'ETH', rows: [[{ port: 'ether1' }]] },
+  ] },
+  // The Ethernet port on the left, then one row. From MikroTik's front-panel photo.
+  'CRS310-1G-5S-4S+': { panel: [
+    { label: 'ETH', rows: [[{ port: 'ether1' }]] },
+    { label: 'SFP', rows: [line('sfp', 1, 5)] },
+    { label: 'SFP+', rows: [line('sfp-sfpplus', 1, 4)] },
+  ] },
   // SFP28 in stacked pairs, evenly spaced; QSFP28 side by side. Checked
   // against front-panel photos.
   'CCR2216-1G-12XS-2XQ': { sfp: { rows: 2, evenOnTop: true, continuous: true } },
   'CRS518-16XS-2XQ': { sfp: { rows: 2, evenOnTop: true, continuous: true } },
   // Ethers verified on the physical unit; SFP+ layout not verified.
   'CRS328-24P-4S+': { etherEvenOnTop: true },
+  // From MikroTik's front-panel photo. Each combo port has two sockets, F (SFP)
+  // and T (copper), and only one of them works at a time.
+  'CRS328-4C-20S-4S+': { panel: [
+    { label: 'SFP', rows: pairs('sfp', 1, 8) },
+    { label: 'SFP', rows: pairs('sfp', 9, 8) },
+    { label: 'SFP · COMBO', rows: beside(pairs('sfp', 17, 4), comboSide('sfp')) },
+    { label: 'COMBO', rows: comboSide('copper') },
+    { label: 'SFP+', rows: pairs('sfp-sfpplus', 1, 4) },
+  ] },
+  // From MikroTik's front-panel photo.
+  'CRS326-24S+2Q+': { panel: [
+    { label: 'SFP+', rows: pairs('sfp-sfpplus', 1, 8) },
+    { label: 'SFP+', rows: pairs('sfp-sfpplus', 9, 8) },
+    { label: 'SFP+', rows: pairs('sfp-sfpplus', 17, 8) },
+    { label: 'QSFP+', rows: [[{ cage: 'qsfpplus2' }], [{ cage: 'qsfpplus1' }]] },
+    { label: 'MGMT', rows: [[{ port: 'ether1' }]] },
+  ] },
 };
 
 const NORMALISED = new Map(
@@ -56,9 +121,9 @@ export function lookupModelLayout(model: string | null | undefined): ModelLayout
   if (!m) return undefined;
   const exact = NORMALISED.get(m);
   if (exact) return exact;
-  // Rackmount / revision suffixes ("CRS317-1G-16S+RM") still match their base model.
+  // Rackmount / indoor / revision suffixes ("CRS317-1G-16S+RM") still match their base model.
   for (const [k, v] of NORMALISED) {
-    if (m.startsWith(k) && /^(rm|-rm|r\d*)$/.test(m.slice(k.length))) return v;
+    if (m.startsWith(k) && /^(rm|-rm|in|r\d*)$/.test(m.slice(k.length))) return v;
   }
   return undefined;
 }
@@ -71,6 +136,55 @@ export function resolveEvenOnTop(stored: string | null, layout: ModelLayout | un
   if (stored === '1') return true;
   if (stored === '0') return false;
   return layout?.etherEvenOnTop ?? true;
+}
+
+/** A socket with the port or cage that's in it. */
+export type PlacedSocket<P, C> =
+  /** `inUse` is false for the side of a combo port that isn't the active one. */
+  | { kind: 'port'; key: string; port: P; label?: string; glyph?: 'sfp' | 'rj45'; inUse: boolean }
+  | { kind: 'cage'; key: string; cage: C };
+
+interface PanelPort { name: string; default_name?: string | null; sfp_present?: boolean | null }
+
+/**
+ * Put a device's ports in their places on the panel. Null when they don't match
+ * it one for one: the grouped layout then draws them, so that no port is ever
+ * left out because of a layout.
+ */
+export function placeOnPanel<P extends PanelPort, C extends { key: string }>(
+  panel: PanelBlock[] | undefined, ports: P[], cages: C[],
+): { label: string; rows: PlacedSocket<P, C>[][] }[] | null {
+  if (!panel) return null;
+  const byName = new Map(ports.map((p) => [portBasis(p), p]));
+  const byCage = new Map(cages.map((c) => [c.key, c]));
+  const used = new Set<string>();
+  let missing = false;
+  const blocks = panel.map(({ label, rows }) => ({
+    label,
+    rows: rows.map((row) => row.flatMap((s): PlacedSocket<P, C>[] => {
+      const name = 'cage' in s ? s.cage : s.port;
+      used.add(name);
+      if ('cage' in s) {
+        const cage = byCage.get(name);
+        if (cage) return [{ kind: 'cage', key: name, cage }];
+      } else {
+        const port = byName.get(name);
+        if (port && !s.combo) return [{ kind: 'port', key: name, port, inUse: true }];
+        if (port && s.combo) {
+          // With a module in, the SFP side takes over from the copper one.
+          const active = port.sfp_present ? 'sfp' : 'copper';
+          return [{
+            kind: 'port', key: `${name}-${s.combo.side}`, port, label: s.combo.label,
+            glyph: s.combo.side === 'sfp' ? 'sfp' : 'rj45', inUse: s.combo.side === active,
+          }];
+        }
+      }
+      missing = true;
+      return [];
+    })),
+  }));
+  const extra = [...byName.keys(), ...byCage.keys()].some((n) => !used.has(n));
+  return missing || extra ? null : blocks;
 }
 
 export type SfpArrangement<T> =
