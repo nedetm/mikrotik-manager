@@ -193,6 +193,29 @@ function PortTile({
 }
 
 
+/** The serial console socket: part of the panel, but nothing to select or configure. */
+function ConsoleTile() {
+  const portStyle = useThemeStore((s) => s.portStyle);
+  const title = 'Serial console, not a network port';
+  if (portStyle === 'ports') return (
+    <div title={title} style={{
+      minWidth: Math.round(GLYPH_WIDTH.rj45 * GLYPH_SCALE) + 6, padding: '3px 3px 4px', flexShrink: 0,
+      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
+    }}>
+      <PortGlyph kind="rj45" state="down" />
+      <span style={{ fontFamily: 'Geist Mono, monospace', fontSize: 11, fontWeight: 600, lineHeight: 1, color: 'var(--ink-4)' }}>CONSOLE</span>
+    </div>
+  );
+  return (
+    <div title={title} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, flexShrink: 0 }}>
+      <div style={{
+        width: 46, height: 46, borderRadius: 4, border: '1px dashed var(--line)', color: 'var(--ink-4)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Geist Mono, monospace', fontSize: 10, fontWeight: 600,
+      }}>CON</div>
+    </div>
+  );
+}
+
 interface QsfpCage {
   key: string;
   label: string;
@@ -1632,18 +1655,19 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
             )}
             {/* A model with its whole panel described: every socket where it is on the box. */}
             {panelBlocks && joinBlocks(panelBlocks).map((set, si) => (
-              <div key={si} style={{ display: 'flex', gap: 10 }}>
+              <div key={si} style={{ display: 'flex', gap: 10, alignSelf: 'flex-end' }}>
               {set.map((block, bi) => (
               <div key={bi} style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
                 // An outline, which takes no room, so the rows stay in line with the blocks beside it.
                 ...(block.framed ? { outline: '1px solid var(--ink-4)', outlineOffset: 5, borderRadius: 2 } : {}),
               }}>
-                <div className="mono" style={{ fontSize: 10, color: 'var(--ink-4)', letterSpacing: '.1em' }}>{block.label}</div>
+                <div className="mono" style={{ fontSize: 10, color: 'var(--ink-4)', letterSpacing: '.1em' }}>{block.label || '\u00a0'}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {block.rows.map((row, ri) => (
                     <div key={ri} style={{ display: 'flex', gap: 4 }}>
                       {row.map((s) => {
+                        if (s.kind === 'console') return <ConsoleTile key={s.key} />;
                         if (s.kind === 'space') return <span key={s.key} style={{ width: 10 }} />;
                         if (s.kind === 'cage') return cageTiles(s.cage).map((port, _, all) => (
                           <PortTile key={port.name} port={port} wholeCage={all.length === 1} selected={selectedPorts.has(port.name)} hovered={hoveredPort === port.name} isMember={bondMemberMap.has(port.name)} watts={poeWattsMap[port.name]} errors={portErrMap[port.name]} optic={opticMap[port.name]} onClick={e => togglePort(port.name, e)} onMouseEnter={() => setHoveredPort(port.name)} onMouseLeave={() => setHoveredPort(null)} onDoubleClick={() => canWrite && openEditPanel(port)} />
