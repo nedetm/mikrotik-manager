@@ -37,9 +37,12 @@ export interface ModelLayout {
 
 /** One socket on the front panel, by RouterOS factory name. */
 export type PanelSocket =
-  | { port: string; combo?: { side: 'sfp' | 'copper'; label: string } }
+  /** `label` is what the unit prints by the socket, where that isn't its number. */
+  | { port: string; label?: string; combo?: { side: 'sfp' | 'copper'; label: string } }
   /** A QSFP cage, whichever way it's broken out: `qsfpplus1`. */
   | { cage: string }
+  /** The serial console: not a network port, drawn so the panel is easy to recognize. */
+  | { console: true }
   /** Room between two sets of sockets in the same block. */
   | { space: true };
 
@@ -70,6 +73,11 @@ function comboSide(side: 'sfp' | 'copper'): PanelSocket[][] {
   return [[2, 4], [1, 3]].map((row) => row.map((n) => ({ port: `combo${n}`, combo: { side, label: `${n}${letter}` } })));
 }
 
+/** The console socket over the management port, as MikroTik stacks them. */
+function consoleOver(port: string, label: string): PanelSocket[][] {
+  return [[{ console: true }], [{ port, label }]];
+}
+
 /** Two sets of sockets in one block, with room between them. */
 function beside(a: PanelSocket[][], b: PanelSocket[][]): PanelSocket[][] {
   return a.map((row, i) => [...row, { space: true }, ...b[i]]);
@@ -84,11 +92,11 @@ export const MODEL_LAYOUTS: Record<string, ModelLayout> = {
   // front-panel photo.
   'CRS317-1G-16S+': { sfp: { rows: 1 }, panel: [
     ...[1, 5, 9, 13].map((first) => ({ label: 'SFP+', rows: [line('sfp-sfpplus', first, 4)] })),
-    { label: 'ETH', rows: [[{ port: 'ether1' }]] },
+    { label: '', rows: consoleOver('ether1', 'ETH') },
   ] },
   // The Ethernet port on the left, then one row. From MikroTik's front-panel photo.
   'CRS310-1G-5S-4S+': { panel: [
-    { label: 'ETH', rows: [[{ port: 'ether1' }]] },
+    { label: '', rows: consoleOver('ether1', 'ETH') },
     { label: 'SFP', rows: [line('sfp', 1, 5)] },
     { label: 'SFP+', rows: [line('sfp-sfpplus', 1, 4)] },
   ] },
@@ -106,6 +114,7 @@ export const MODEL_LAYOUTS: Record<string, ModelLayout> = {
     { label: 'SFP', rows: pairs('sfp', 17, 4) },
     { label: 'COMBO', framed: true, joined: true, rows: beside(comboSide('sfp'), comboSide('copper')) },
     { label: 'SFP+', rows: pairs('sfp-sfpplus', 1, 4) },
+    { label: '', rows: [[{ console: true }]] },
   ] },
   // From MikroTik's front-panel photo.
   'CRS326-24S+2Q+': { panel: [
@@ -113,7 +122,7 @@ export const MODEL_LAYOUTS: Record<string, ModelLayout> = {
     { label: 'SFP+', rows: pairs('sfp-sfpplus', 9, 8) },
     { label: 'SFP+', rows: pairs('sfp-sfpplus', 17, 8) },
     { label: 'QSFP+', rows: [[{ cage: 'qsfpplus2' }], [{ cage: 'qsfpplus1' }]] },
-    { label: 'MGMT', rows: [[{ port: 'ether1' }]] },
+    { label: '', rows: consoleOver('ether1', 'MGMT') },
   ] },
 };
 
@@ -149,6 +158,7 @@ export type PlacedSocket<P, C> =
   /** `inUse` is false for the side of a combo port that isn't the active one. */
   | { kind: 'port'; key: string; port: P; label?: string; glyph?: 'sfp' | 'rj45'; inUse: boolean }
   | { kind: 'cage'; key: string; cage: C }
+  | { kind: 'console'; key: string }
   | { kind: 'space'; key: string };
 
 /** A panel block with its ports in place. */
@@ -172,6 +182,7 @@ export function placeOnPanel<P extends PanelPort, C extends { key: string }>(
   const blocks = panel.map(({ rows, ...block }) => ({
     ...block,
     rows: rows.map((row) => row.flatMap((s): PlacedSocket<P, C>[] => {
+      if ('console' in s) return [{ kind: 'console', key: 'console' }];
       if ('space' in s) return [{ kind: 'space', key: 'space' }];
       const name = 'cage' in s ? s.cage : s.port;
       used.add(name);
@@ -180,7 +191,7 @@ export function placeOnPanel<P extends PanelPort, C extends { key: string }>(
         if (cage) return [{ kind: 'cage', key: name, cage }];
       } else {
         const port = byName.get(name);
-        if (port && !s.combo) return [{ kind: 'port', key: name, port, inUse: true }];
+        if (port && !s.combo) return [{ kind: 'port', key: name, port, label: s.label, inUse: true }];
         if (port && s.combo) {
           // With a module in, the SFP side takes over from the copper one.
           const active = port.sfp_present ? 'sfp' : 'copper';

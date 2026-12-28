@@ -219,6 +219,33 @@ function PortTile({
 }
 
 
+/** The serial console socket: part of the panel, but nothing to select or configure. */
+function ConsoleTile() {
+  const portStyle = useThemeStore((s) => s.portStyle);
+  const title = 'Serial console, not a network port';
+  if (portStyle === 'ports') return (
+    <div title={title} style={{
+      minWidth: Math.round(GLYPH_WIDTH.rj45 * GLYPH_SCALE) + 2, padding: '1px 1px 2px', flexShrink: 0,
+      display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2,
+    }}>
+      <PortGlyph kind="rj45" state="down" />
+      {/* Keeps the height of the color strip under the ports beside it. */}
+      <div style={{ display: 'contents', visibility: 'hidden' }}><PortColorStrip port="" width={Math.round(GLYPH_WIDTH.rj45 * GLYPH_SCALE) - 8} /></div>
+      <span style={{ fontFamily: 'Geist Mono, monospace', fontSize: 11, fontWeight: 600, lineHeight: 1, color: 'var(--ink-4)' }}>CONSOLE</span>
+    </div>
+  );
+  return (
+    <div title={title} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, flexShrink: 0 }}>
+      <div style={{
+        width: 46, height: 46, borderRadius: 4, border: '1px dashed var(--line)', color: 'var(--ink-4)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Geist Mono, monospace', fontSize: 10, fontWeight: 600,
+      }}>CON</div>
+      {/* Keeps the height of the color strip under the ports beside it. */}
+      <div style={{ display: 'contents', visibility: 'hidden' }}><PortColorStrip port="" width={42} /></div>
+    </div>
+  );
+}
+
 /**
  * Shown when configuring a bond's member port. RouterOS treats the bond as the
  * interface for everything above the link: it's the bridge port, it carries the
@@ -2331,18 +2358,18 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
             }}>
             {/* A model with its whole panel described: every socket where it is on the unit. */}
             {panelBlocks && joinBlocks(panelBlocks).map((set, si) => (
-              <div key={si} style={{ display: 'flex', gap: 10 }}>
+              <div key={si} style={{ display: 'flex', gap: 10, alignSelf: 'flex-end' }}>
               {set.map((block, bi) => (
               <div key={bi} style={{
                 display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
                 // An outline, which takes no room, so the rows stay in line with the blocks beside it.
                 ...(block.framed ? { outline: '1px solid var(--ink-4)', outlineOffset: 5, borderRadius: 2 } : {}),
               }}>
-                <div className="mono" style={{ fontSize: 10, color: 'var(--ink-4)', letterSpacing: '.1em' }}>{block.label}</div>
+                <div className="mono" style={{ fontSize: 10, color: 'var(--ink-4)', letterSpacing: '.1em' }}>{block.label || '\u00a0'}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: tileGap }}>
                   {block.rows.map((row, ri) => (
                     <div key={ri} style={{ display: 'flex', gap: tileGap }}>
-                      {row.map((s) => (s.kind === 'space' ? <span key={s.key} style={{ width: 10 }} /> : s.kind === 'cage' ? drawCage(s.cage) : (
+                      {row.map((s) => (s.kind === 'console' ? <ConsoleTile key={s.key} /> : s.kind === 'space' ? <span key={s.key} style={{ width: 10 }} /> : s.kind === 'cage' ? drawCage(s.cage) : (
                         <PortTile key={s.key} port={s.port} label={s.label} glyph={s.glyph} unused={!s.inUse} bond={tileBond(s.port)} selected={selectedPorts.has(s.port.name)} hovered={hoveredPort === s.port.name} watts={poeWattsMap[s.port.name]} poe={poeCapable.has(s.port.name)} errors={portErrMap[s.port.name]} optic={opticMap[s.port.name]} onClick={e => togglePort(s.port.name, e)} onMouseEnter={() => setHoveredPort(s.port.name)} onMouseLeave={() => setHoveredPort(null)} onDoubleClick={() => canWrite && openEditPanel(s.port)} />
                       )))}
                     </div>

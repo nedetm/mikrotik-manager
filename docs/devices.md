@@ -964,6 +964,9 @@ CRS354-48P-4S+2Q+, CRS510-8XS-2XQ, CRS317-1G-16S+, CRS328-24P-4S+, CCR2216-1G-12
 CRS518-16XS-2XQ (#288). The CRS328-4C-20S-4S+, CRS326-24S+2Q+, CRS317-1G-16S+ and
 CRS310-1G-5S-4S+ are drawn socket by socket, in the order of the real panel. Other models use the generic layout.
 
+Their serial console socket is drawn too, so the panel is easy to recognize. It isn't a network port, so it
+can't be selected and shows no state.
+
 A combo port has two sockets, SFP (**1F**) and copper (**1T**), and only one works at a time. Both are
 drawn, inside a frame as on the unit, and both select the same port. The link shows on the SFP socket when a module is in it, and
 on the copper one otherwise.

@@ -82,12 +82,13 @@ describe('placeOnPanel', () => {
         ['combo1-sfp', 'combo3-sfp', 'space', 'combo1-copper', 'combo3-copper'],
       ],
       [['sfp-sfpplus2', 'sfp-sfpplus4'], ['sfp-sfpplus1', 'sfp-sfpplus3']],
+      [['console']],
     ]);
   });
   it('frames the combo sockets, right against the SFP cages before them', () => {
     const blocks = placeOnPanel(panel328, crs328(), [])!;
     expect(blocks.filter((b) => b.framed).map((b) => b.label)).toEqual(['COMBO']);
-    expect(joinBlocks(blocks).map((set) => set.map((b) => b.label))).toEqual([['SFP'], ['SFP'], ['SFP', 'COMBO'], ['SFP+']]);
+    expect(joinBlocks(blocks).map((set) => set.map((b) => b.label))).toEqual([['SFP'], ['SFP'], ['SFP', 'COMBO'], ['SFP+'], ['']]);
   });
   it('shows a combo port on the socket in use', () => {
     const inUse = (present: boolean) => {
@@ -99,27 +100,29 @@ describe('placeOnPanel', () => {
     expect(inUse(false)).toEqual([['1F', false], ['1T', true]]);
     expect(inUse(true)).toEqual([['1F', true], ['1T', false]]);
   });
-  it('draws the CRS326-24S+2Q+ with its cages 2 over 1 and MGMT last', () => {
+  it('draws the CRS326-24S+2Q+ with its cages 2 over 1 and the console over MGMT', () => {
     const ports = [...named('ether', 1), ...named('sfp-sfpplus', 24)];
     const blocks = placeOnPanel(lookupModelLayout('CRS326-24S+2Q+RM')?.panel, ports, [{ key: 'qsfpplus1' }, { key: 'qsfpplus2' }]);
     expect(keys(blocks)?.slice(2)).toEqual([
       [['sfp-sfpplus18', 'sfp-sfpplus20', 'sfp-sfpplus22', 'sfp-sfpplus24'], ['sfp-sfpplus17', 'sfp-sfpplus19', 'sfp-sfpplus21', 'sfp-sfpplus23']],
       [['qsfpplus2'], ['qsfpplus1']],
-      [['ether1']],
+      [['console'], ['ether1']],
     ]);
+    const mgmt = blocks![4].rows[1][0];
+    expect(mgmt.kind === 'port' && mgmt.label).toBe('MGMT');
   });
   it('draws the CRS317-1G-16S+ as one row in blocks of four, Ethernet last', () => {
     const ports = [...named('ether', 1), ...named('sfp-sfpplus', 16)];
     const blocks = keys(placeOnPanel(lookupModelLayout('CRS317-1G-16S+RM')?.panel, ports, []));
     expect(blocks).toHaveLength(5);
     expect(blocks!.slice(0, 4).flat(2)).toEqual(nums(16).map((i) => `sfp-sfpplus${i}`));
-    expect(blocks![4]).toEqual([['ether1']]);
+    expect(blocks![4]).toEqual([['console'], ['ether1']]);
   });
   it('draws the CRS310-1G-5S-4S+ as one row, Ethernet first', () => {
     const ports = [...named('ether', 1), ...named('sfp', 5), ...named('sfp-sfpplus', 4)];
     for (const model of ['CRS310-1G-5S-4S+', 'CRS310-1G-5S-4S+IN']) {
       expect(keys(placeOnPanel(lookupModelLayout(model)?.panel, ports, []))).toEqual([
-        [['ether1']],
+        [['console'], ['ether1']],
         [['sfp1', 'sfp2', 'sfp3', 'sfp4', 'sfp5']],
         [['sfp-sfpplus1', 'sfp-sfpplus2', 'sfp-sfpplus3', 'sfp-sfpplus4']],
       ]);
