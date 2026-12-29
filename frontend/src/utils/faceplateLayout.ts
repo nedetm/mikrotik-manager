@@ -132,3 +132,13 @@ export function resolveColumns(density: Density, measuredPx: number, tilePx = TI
   if (density === 'auto') return columnsForWidth(measuredPx, 4, 32, tilePx);
   return Math.max(1, Math.floor(density));
 }
+
+/**
+ * The scale that fits a faceplate `natural` px wide into `avail` px: the whole
+ * faceplate shrinks as one piece rather than wrapping. Never above 1, so a
+ * small switch on a big screen isn't blown up.
+ */
+export function plateScale(avail: number, natural: number): number {
+  if (!(avail > 0) || !(natural > 0)) return 1;
+  return Math.min(1, avail / natural);
+}

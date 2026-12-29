@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  chunkRows, staggerBlocks, columnsForWidth, resolveColumns,
+  chunkRows, staggerBlocks, columnsForWidth, resolveColumns, plateScale,
   DENSITY_OPTIONS, parseDensity,
   TILE_PX, TILE_GAP_PX, PORTS_TILE_PX,
 } from './faceplateLayout';
@@ -216,5 +216,17 @@ describe('real board widths', () => {
     const dense = boards['CRS354-48G + bonds'];
     expect(widestRow(dense, resolveColumns(8, 1200)))
       .toBeLessThan(widestRow(dense, resolveColumns(24, 1200)));
+  });
+});
+
+describe('plateScale', () => {
+  it('shrinks the whole faceplate to the room there is, and never enlarges it', () => {
+    expect(plateScale(1000, 2000)).toBe(0.5);
+    expect(plateScale(3000, 2000)).toBe(1);
+  });
+
+  it('draws at full size until it has been measured', () => {
+    expect(plateScale(0, 2000)).toBe(1);
+    expect(plateScale(1000, 0)).toBe(1);
   });
 });

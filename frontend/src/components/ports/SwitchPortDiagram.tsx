@@ -16,7 +16,7 @@ import { classifyPort, emptyCageNote, portBasis, portSortKey } from '../../utils
 import { parseVlanList, toggleVlan, formatVlanList } from '../../utils/vlanList';
 import { changeErrorText } from '../../utils/changeError';
 import {
-  staggerBlocks, chunkRows, resolveColumns, TILE_PX, PORTS_TILE_PX,
+  staggerBlocks, chunkRows, plateScale, resolveColumns, TILE_PX, PORTS_TILE_PX,
   DENSITY_OPTIONS, parseDensity, densityLabel, type Density, type StaggerBlock,
 } from '../../utils/faceplateLayout';
 import { lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles, placeOnPanel, joinBlocks } from '../../utils/faceplateModels';
@@ -1444,6 +1444,18 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
   const sfpArrangement = arrangeSfp(individualSfpPorts, modelLayout, columns);
   const cageGroups: StaggerBlock<QsfpCage>[] | null = modelLayout?.qsfpStacked ? stackCages(qsfpCages) : null;
   const panelBlocks = placeOnPanel(modelLayout?.panel, [...etherPorts, ...individualSfpPorts], qsfpCages);
+  // The real panel is drawn as one piece and scaled to the room there is, so it
+  // shrinks with the window rather than wrapping.
+  const [plateEl, plateRef] = useState<HTMLDivElement | null>(null);
+  const [plateSize, setPlateSize] = useState({ w: 0, h: 0 });
+  useEffect(() => {
+    if (!plateEl || typeof ResizeObserver === 'undefined') return;
+    // offsetWidth is the size before the scale; a transform doesn't change it.
+    const ro = new ResizeObserver(() => setPlateSize({ w: plateEl.offsetWidth, h: plateEl.offsetHeight }));
+    ro.observe(plateEl);
+    return () => ro.disconnect();
+  }, [plateEl]);
+  const plateZoom = plateScale(rackWidth, plateSize.w);
   const cageRows = cageGroups
     ? [qsfpCages]
     : chunkRows(qsfpCages, Math.max(1, Math.floor(columns / 4)));
@@ -1604,7 +1616,7 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
                   answers the complaint on its own; the fixed densities are for
                   comparing devices at the same scale. Remembered across
                   devices, since it is a preference and not a per-device fact. */}
-              <label className="mono text-[11px]" style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--ink-3)' }}>
+              {!panelBlocks && <label className="mono text-[11px]" style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--ink-3)' }}>
                 <LayoutGrid className="w-3 h-3" />
                 <select
                   value={String(density)}
@@ -1621,7 +1633,7 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
                     <option key={d} value={d}>{densityLabel(d, d)}</option>
                   ))}
                 </select>
-              </label>
+              </label>}
               {staggered && !panelBlocks && <label className="mono text-[11px]" style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--ink-3)' }}
                 title="Which ports are on the top row, as on this model's front panel">
                 <select
@@ -1654,7 +1666,15 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
               </div>
             )}
             {/* A model with its whole panel described: every socket where it is on the box. */}
-            {panelBlocks && joinBlocks(panelBlocks).map((set, si) => (
+            {panelBlocks && (
+            /* Takes the size of the scaled panel, which a transform doesn't give back. */
+            <div style={{ position: 'relative', width: Math.ceil(plateSize.w * plateZoom), height: Math.ceil(plateSize.h * plateZoom) }}>
+            <div ref={plateRef} data-plate style={{
+              position: 'absolute', top: 0, left: 0, width: 'max-content',
+              transform: plateZoom < 1 ? `scale(${plateZoom})` : undefined, transformOrigin: 'top left',
+              display: 'flex', gap: 30, alignItems: 'flex-start',
+            }}>
+            {joinBlocks(panelBlocks).map((set, si) => (
               <div key={si} style={{ display: 'flex', gap: 10, alignSelf: 'flex-end' }}>
               {set.map((block, bi) => (
               <div key={bi} style={{
@@ -1683,6 +1703,9 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
               ))}
               </div>
             ))}
+            </div>
+            </div>
+            )}
             {!panelBlocks && <>
             {/* ETH group — staggered banks, odd above even (or the reverse, #277), wrapping by density */}
             {etherPorts.length > 0 && (
