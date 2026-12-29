@@ -13,6 +13,7 @@ import { useCanWrite } from '../../hooks/useCanWrite';
 import ChangeGuardDialog, { guardOutcomeMessage, LockoutVerdictDialog, lockoutVerdictOf, type GuardResult, type LockoutVerdict } from '../ChangeGuardDialog';
 import type { SwitchPort, Vlan, TrafficPoint, PortMonitorData, PortClient } from '../../types';
 import { classifyPort, emptyCageNote, portBasis, portSortKey } from '../../utils/portClass';
+import { isCopperModule, moduleKey, moduleMedia, modulesToCheck } from '../../utils/sfpModule';
 import { parseVlanList, toggleVlan, formatVlanList } from '../../utils/vlanList';
 import { changeErrorText } from '../../utils/changeError';
 import {
@@ -20,7 +21,7 @@ import {
   DENSITY_OPTIONS, parseDensity, densityLabel, type Density, type StaggerBlock,
 } from '../../utils/faceplateLayout';
 import { lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles, placeOnPanel, joinBlocks } from '../../utils/faceplateModels';
-import PortGlyph, { glyphKind, GLYPH_WIDTH, GLYPH_SCALE } from './PortGlyph';
+import PortGlyph, { moduleFace, glyphKind, GLYPH_WIDTH, GLYPH_SCALE } from './PortGlyph';
 import { useThemeStore } from '../../store/themeStore';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -126,7 +127,10 @@ function PortTile({
   const textColor = selected ? '#ffffff' : state === 'up' ? 'var(--good)' : state === 'down' ? 'var(--bad)' : 'var(--ink-4)';
   const ledBg = selected ? '#ffffff' : state === 'up' ? 'var(--good)' : 'transparent';
   const portStyle = useThemeStore((s) => s.portStyle);
-  const title = `${port.name}${port.comment || port.bridgeInfo?.config_json?.comment ? ` — ${port.comment || port.bridgeInfo?.config_json?.comment}` : ''}${port.link_rate || port.speed ? ` · ${port.link_rate || port.speed}` : ''}${watts && watts > 0 ? ` · ${watts.toFixed(1)}W PoE` : ''}${problems ? ` · ${problems}` : ''}`;
+  // The module is named on the cage it sits in, not on a combo port's copper socket.
+  const moduleNote = port.sfp_present && glyph !== 'rj45'
+    ? ` · module: ${[port.sfp_vendor, port.sfp_connector].filter(Boolean).join(', ') || port.sfp_type || 'present'}` : '';
+  const title = `${port.name}${port.comment || port.bridgeInfo?.config_json?.comment ? ` — ${port.comment || port.bridgeInfo?.config_json?.comment}` : ''}${port.link_rate || port.speed ? ` · ${port.link_rate || port.speed}` : ''}${watts && watts > 0 ? ` · ${watts.toFixed(1)}W PoE` : ''}${moduleNote}${problems ? ` · ${problems}` : ''}`;
   if (portStyle === 'ports') {
     // Drawn ports (#412): the jack or cage, with its label under it. Selection
     // tints the whole tile, so it stays distinct from "up", which is also the accent.
@@ -143,7 +147,7 @@ function PortTile({
           opacity: hovered ? 0.8 : 1, transition: 'opacity 0.1s',
         }}
       >
-        <PortGlyph kind={kind} state={state} tone={errTone} watts={unused ? undefined : watts} />
+        <PortGlyph kind={kind} state={state} tone={errTone} watts={unused ? undefined : watts} module={moduleFace(port, kind)} />
         <span style={{
           fontFamily: 'Geist Mono, monospace', fontSize: 11, fontWeight: 600, lineHeight: 1,
           color: selected || state === 'up' ? 'var(--ink)' : 'var(--ink-4)',
@@ -960,6 +964,29 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
     (optics?.ports ?? []).map((o) => [o.interface, o])
   );
 
+  // Which modules have an RJ45 jack. The port list only has the connector, which
+  // copper modules leave blank or get wrong, so those are asked for once each,
+  // one at a time, and remembered.
+  const unsettled = optics ? modulesToCheck(data?.ports ?? [], new Set(Object.keys(opticMap))) : [];
+  const { data: copperModules } = useQuery({
+    queryKey: ['sfp-copper-list', deviceId, unsettled.map(moduleKey)],
+    queryFn: async () => {
+      const found: string[] = [];
+      for (const port of unsettled) {
+        const copper = await queryClient.fetchQuery({
+          queryKey: ['sfp-copper', deviceId, moduleKey(port)],
+          queryFn: () => devicesApi.getPortMonitor(deviceId, port.name).then((r) => isCopperModule(r.data)),
+          staleTime: Infinity, gcTime: 3_600_000, retry: false,
+        }).catch(() => false);
+        if (copper) found.push(moduleKey(port));
+      }
+      return found;
+    },
+    enabled: unsettled.length > 0,
+    staleTime: 600_000,
+    placeholderData: (previous) => previous,
+  });
+
   const poeWattsMap = Object.fromEntries(
     (poeMetrics?.ports ?? []).map(p => [p.port, p.watts])
   );
@@ -1188,7 +1215,8 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
     },
   });
 
-  const ports: SwitchPort[] = data?.ports ?? [];
+  const ports: SwitchPort[] = (data?.ports ?? []).map((p) => (
+    p.sfp_present && copperModules?.includes(moduleKey(p)) ? { ...p, sfp_connector: 'RJ45' } : p));
   const vlans: Vlan[] = data?.vlans ?? [];
 
   // Bridge membership as RouterOS printed it (#258).
@@ -1956,6 +1984,7 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
                         <div className="mono text-[10px]" style={{ color: 'var(--ink-4)' }}
                              title={[port.sfp_type, port.sfp_connector, port.sfp_vendor].filter(Boolean).join(' · ')}>
                           {port.sfp_vendor || port.sfp_type}
+                          {moduleMedia(port.sfp_connector) && ` · ${moduleMedia(port.sfp_connector) === 'rj45' ? 'RJ45' : 'fibre'}`}
                         </div>
                       )}
                       {emptyCageNote(port) && (
