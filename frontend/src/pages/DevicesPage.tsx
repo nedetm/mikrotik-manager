@@ -1,4 +1,5 @@
 import FaceplateStack from '../components/ports/FaceplateStack';
+import UnusedPorts from '../components/ports/UnusedPorts';
 import { useDateTimeFormat } from '../hooks/useDateTimeFormat';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent } from 'react';
 import { usesApiTls } from '../utils/apiTls';
@@ -123,6 +124,13 @@ const LOGIN_TITLE: Record<LoginKind, string> = {
 /** A discovered neighbour that's already managed, over the API or SNMP (#607). */
 const known = (d: DiscoveredDevice) => d.duplicate_of_device_id != null || d.snmp_device_id != null;
 
+type DevicesView = 'table' | 'faceplates' | 'unused';
+const VIEWS: { view: DevicesView; label: string; title: string }[] = [
+  { view: 'table', label: 'Table', title: 'The devices as a table' },
+  { view: 'faceplates', label: 'Faceplates', title: 'The devices’ faceplates, one above the other' },
+  { view: 'unused', label: 'Unused ports', title: 'The devices’ ports without a link, and when each was last up' },
+];
+
 export default function DevicesPage() {
   const { formatDateTime, formatTime } = useDateTimeFormat();
   const navigate = useNavigate();
@@ -215,11 +223,13 @@ export default function DevicesPage() {
     }, { replace: true });
   };
   // ?view=faceplates (#631): the devices the filters leave, as stacked faceplates.
-  const view: 'table' | 'faceplates' = searchParams.get('view') === 'faceplates' ? 'faceplates' : 'table';
-  const setView = (v: 'table' | 'faceplates') => {
+  // ?view=unused: those devices' ports without a link, longest unused first.
+  const rawView = searchParams.get('view');
+  const view: DevicesView = rawView === 'faceplates' || rawView === 'unused' ? rawView : 'table';
+  const setView = (v: DevicesView) => {
     setSearchParams(prev => {
       const next = new URLSearchParams(prev);
-      if (v === 'faceplates') next.set('view', v); else next.delete('view');
+      if (v === 'table') next.delete('view'); else next.set('view', v);
       return next;
     }, { replace: true });
   };
@@ -612,15 +622,15 @@ export default function DevicesPage() {
           </>
         )}
         <div className="ml-auto flex items-center gap-2">
-          {/* Table or Faceplates (#631): the same devices, as rows or as their front panels. */}
+          {/* The same devices as rows, as their front panels (#631), or their unused ports. */}
           <span role="radiogroup" aria-label="View" style={{ display: 'flex', border: '1px solid var(--line)', borderRadius: 6, padding: 1 }}>
-            {(['table', 'faceplates'] as const).map((v) => (
+            {VIEWS.map(({ view: v, label, title }) => (
               <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => setView(v)}
-                title={v === 'table' ? 'The devices as a table' : 'The devices’ faceplates, one above the other'}
+                title={title}
                 className="mono text-[11px]"
                 style={{ padding: '2px 8px', borderRadius: 4, border: 0, cursor: 'pointer',
                   background: view === v ? 'var(--surface-3)' : 'transparent', color: view === v ? 'var(--ink)' : 'var(--ink-3)' }}>
-                {v === 'table' ? 'Table' : 'Faceplates'}
+                {label}
               </button>
             ))}
           </span>
@@ -632,8 +642,10 @@ export default function DevicesPage() {
         <FaceplateStack devices={filtered.filter((d) => !d.ssh_only)} snmpLeftOut={snmpFiltered.length + unifiFiltered.length} />
       )}
 
+      {view === 'unused' && !isLoading && <UnusedPorts devices={filtered} />}
+
       {/* Device table */}
-      {view === 'faceplates' ? null : isLoading ? (
+      {view !== 'table' ? null : isLoading ? (
         <div className="flex items-center justify-center h-48" style={{ color: 'var(--ink-4)' }}>Loading…</div>
       ) : filtered.length === 0 && snmpFiltered.length === 0 && unifiFiltered.length === 0 ? (
         <div className="card p-12 flex flex-col items-center gap-4 text-center">

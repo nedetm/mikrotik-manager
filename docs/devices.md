@@ -1050,6 +1050,18 @@ name to open its Ports tab. Select and double-click ports to change them, as on 
 own faceplate. **All faceplates**, above the faceplate on a device's Ports tab, opens this view
 for every switch. Devices read over SNMP have no faceplate and are left out.
 
+### Unused ports
+
+**Unused ports**, beside **Faceplates** on the Devices page, lists the ports without a link on the
+devices the filters leave, the longest unused first, with each port's comment, when it was last up
+and the SFP module still in it. Choose **30**, **90** or **180 days** to leave out ports that were
+up more recently. **Export CSV** saves the list as shown.
+
+RouterOS forgets when a port was last up each time it reboots, so MikroMan keeps it, read with the
+slow poll. A port that hasn't been up since MikroMan first saw it, or since the device booted if
+that was earlier, says **Not since** that time: it may have been unused for longer. An empty QSFP
+cage is one port. Devices read over SNMP are left out.
+
 ### Port tags
 
 Tags are names with a color, such as `guest-isolated` or `cameras`, that you put on ports. They're

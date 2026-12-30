@@ -291,6 +291,14 @@ export const aiConnectionsApi = {
 };
 
 // ─── Devices ──────────────────────────────────────────────────────────────────
+/** A physical port with no link. watched_since is how far back one that was never up is known to be down. */
+export interface PortDown {
+  device_id: number; device_name: string;
+  name: string; default_name: string; disabled: boolean; comment: string | null;
+  sfp_present: boolean | null; sfp_type: string | null; sfp_vendor: string | null;
+  last_up_at: string | null; watched_since: string | null;
+}
+
 export interface DiscoveredDevice {
   identity: string;
   address: string;
@@ -1206,6 +1214,7 @@ export const devicesApi = {
   /** Every site's devices the account can see, whichever site is chosen: for what joins two sites (#605). */
   listAllSites: () => api.get<Device[]>('/devices', { headers: { 'X-Site-Id': 'all' } }),
   discovered: () => api.get<DiscoveredDevice[]>('/devices/discovered'),
+  portsDown: () => api.get<PortDown[]>('/devices/ports-down'),
   get: (id: number) => api.get<Device>(`/devices/${id}`),
   bulkAddEnqueue: (items: BulkAddDeviceItem[]) =>
     api.post<BulkAddJobResponse>('/devices/bulk-add/jobs', { items }),
