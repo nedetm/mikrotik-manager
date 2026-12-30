@@ -88,7 +88,6 @@ function Socket({ s, box, view, label, ids }: { s: SocketShape; box: Box; view: 
   const top = Math.min(y, s.ly - 3.4), bottom = Math.max(y + h, s.ly + 1);
   // Over the socket and its name: what a click lands on, and what a selection marks.
   const hit = { x: x - 0.45, y: top - 0.4, width: w + 0.9, height: bottom - top + 0.8, rx: 1 };
-  const edge = view?.tone ?? (up ? 'var(--accent)' : 'var(--panel-rim)');
   return (
     <g onClick={view?.onClick} onMouseEnter={view?.onMouseEnter} onMouseLeave={view?.onMouseLeave} onDoubleClick={view?.onDoubleClick}
       data-port={view?.id ?? s.key} style={{ cursor: view ? 'pointer' : undefined }}>
@@ -108,7 +107,7 @@ function Socket({ s, box, view, label, ids }: { s: SocketShape; box: Box; view: 
             <rect x={x + w / 2 - Math.min(2.2, w / 3)} y={y + h - 0.5} width={Math.min(4.4, w / 1.5)} height={0.9} rx={0.2} fill="var(--panel-cage)" />
           </>}
         </g>
-        <rect x={x} y={y} width={w} height={h} rx={0.5} fill="none" stroke={edge} strokeWidth={view?.tone ? 1 : up ? 0.75 : 0.35}
+        <rect x={x} y={y} width={w} height={h} rx={0.5} fill="none" stroke={view?.tone ?? 'var(--panel-rim)'} strokeWidth={view?.tone ? 1 : 0.35}
           strokeDasharray={off ? '1.4 1' : undefined} />
         {s.leds?.map((l) => (
           <g key={l.x}>

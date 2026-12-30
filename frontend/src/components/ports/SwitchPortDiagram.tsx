@@ -1661,11 +1661,12 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
                 <span key={l} className="mono text-[11px]" style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--ink-3)' }}>
                   {portStyle === 'ports' ? (
                     // Drawn ports: the swatch is a small port frame in that state's colours.
+                    // On a drawn panel a link shows in the lights and the bright number, not in the frame.
                     <span style={{
                       width: 10, height: 10, borderRadius: 3, flexShrink: 0,
-                      border: `1.5px ${l === 'disabled' ? 'dashed' : 'solid'} ${l === 'up' || l === 'selected' ? 'var(--accent)' : 'var(--port-frame-off)'}`,
-                      background: l === 'selected' ? 'color-mix(in srgb, var(--accent) 35%, transparent)' : 'var(--port-metal-off-lo)',
-                      boxShadow: l === 'up' ? '0 0 4px color-mix(in srgb, var(--accent) 60%, transparent)' : undefined,
+                      border: `1.5px ${l === 'disabled' ? 'dashed' : 'solid'} ${l === 'selected' || (l === 'up' && !frontPanel) ? 'var(--accent)' : 'var(--port-frame-off)'}`,
+                      background: l === 'selected' ? 'color-mix(in srgb, var(--accent) 35%, transparent)' : l === 'up' && frontPanel ? 'var(--ink-2)' : 'var(--port-metal-off-lo)',
+                      boxShadow: l === 'up' && !frontPanel ? '0 0 4px color-mix(in srgb, var(--accent) 60%, transparent)' : undefined,
                     }} />
                   ) : (
                     <span style={{ width: 9, height: 9, borderRadius: 2, background: c, opacity: l === 'disabled' ? 0.4 : 1, flexShrink: 0 }} />
