@@ -23,6 +23,7 @@ import {
 import { lookupModelLayout, resolveEvenOnTop, arrangeSfp, stackCages, cageTiles, placeOnPanel, joinBlocks } from '../../utils/faceplateModels';
 import FrontPanel, { type PanelPortView } from './FrontPanel';
 import { frontPanelFor, panelScale } from '../../utils/frontPanels';
+import { speedBand, speedLegend } from '../../utils/portSpeedColors';
 import PortGlyph, { moduleFace, glyphKind, GLYPH_WIDTH, GLYPH_SCALE } from './PortGlyph';
 import { useThemeStore } from '../../store/themeStore';
 import {
@@ -1503,8 +1504,9 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
   if (frontPanel) {
     const view = (port: SwitchPort, wholeCage: boolean, glyph?: 'sfp' | 'rj45', unused?: boolean): PanelPortView => {
       const watts = unused ? undefined : poeWattsMap[port.name];
+      const look = portLook(port, { unused, glyph, watts, errors: portErrMap[port.name], optic: opticMap[port.name] });
       return {
-        id: port.name, ...portLook(port, { unused, glyph, watts, errors: portErrMap[port.name], optic: opticMap[port.name] }),
+        id: port.name, ...look, speed: look.state === 'up' ? speedBand(port) : null,
         module: moduleFace(port, glyph ?? glyphKind(port, wholeCage)), watts,
         selected: selectedPorts.has(port.name), hovered: hoveredPort === port.name, isMember: bondMemberMap.has(port.name),
         onClick: (e) => togglePort(port.name, e), onDoubleClick: () => { if (canWrite) openEditPanel(port); },
@@ -1669,6 +1671,13 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
                     <span style={{ width: 9, height: 9, borderRadius: 2, background: c, opacity: l === 'disabled' ? 0.4 : 1, flexShrink: 0 }} />
                   )}
                   {l} <span className="num-tab" style={{ color: 'var(--ink-2)' }}>{n}</span>
+                </span>
+              ))}
+              {/* The lights on a drawn panel take the colour of the link's speed. */}
+              {frontPanel && speedLegend(physicalPorts).map((b) => (
+                <span key={b.label} className="mono text-[11px]" style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--ink-3)' }}>
+                  <span style={{ width: 7, height: 7, borderRadius: 2, background: b.color, boxShadow: `0 0 5px ${b.color}`, flexShrink: 0 }} />
+                  {b.label} <span className="num-tab" style={{ color: 'var(--ink-2)' }}>{b.count}</span>
                 </span>
               ))}
               {/* Requested alongside wrapping: "maybe put them in multiple rows,

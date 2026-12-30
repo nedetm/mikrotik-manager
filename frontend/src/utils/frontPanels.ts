@@ -8,6 +8,12 @@
  */
 export type SocketKind = 'sfp' | 'rj45' | 'qsfp';
 
+export interface PanelLed {
+  x: number; y: number; shape: 'up' | 'down' | 'square';
+  /** Printed beside a light that's only lit at that speed, as `10G`. */
+  speed?: string;
+}
+
 export interface SocketShape {
   key: string;
   kind: SocketKind;
@@ -18,7 +24,7 @@ export interface SocketShape {
   /** The printed name, centred on `lx`, with its baseline at `ly`. */
   label: string; lx: number; ly: number;
   /** Its link lights, where the box has them outside the socket. */
-  leds?: { x: number; y: number; shape: 'up' | 'down' | 'square' }[];
+  leds?: PanelLed[];
 }
 
 /** Everything on the panel that isn't a socket. */
@@ -87,13 +93,16 @@ function consoleStack(x: number, y: number, h: number, label: string): Part {
   };
 }
 
-/** One row of SFP cages with an ACT and a speed light over each. */
-function rowSfp(x: number, y: number, pitch: number, size: { w: number; h: number }, names: [string, string][], label: { y: number }, ledY: number): SocketShape[] {
+/** The full speed of a cage, which its second light stands for. */
+const cageSpeed = (key: string) => (key.startsWith('sfp-sfpplus') ? '10G' : '1G');
+
+/** One row of SFP cages with an ACT and a speed light over each: the second is lit at full speed only. */
+function rowSfp(x: number, y: number, pitch: number, size: { w: number; h: number }, names: [string, string][], label: { y: number }, ledY: number, speedOf: (key: string) => string): SocketShape[] {
   return names.map(([key, text], i) => {
     const sx = x + i * pitch, mid = sx + size.w / 2;
     return {
       key, kind: 'sfp', x: sx, y, ...size, label: text, lx: mid, ly: label.y,
-      leds: [{ x: mid - pitch * 0.31, y: ledY, shape: 'square' }, { x: mid + pitch * 0.31, y: ledY, shape: 'square' }],
+      leds: [{ x: mid - pitch * 0.31, y: ledY, shape: 'square' }, { x: mid + pitch * 0.31, y: ledY, shape: 'square', speed: speedOf(key) }],
     };
   });
 }
@@ -158,7 +167,7 @@ const PANELS: Record<string, FrontPanelShape> = {
     ...slots(31, 7, 1.6, 10.6), ...slots(77, 11, 1.6, 10.6), ...slots(141, 11, 1.6, 10.6), ...slots(205, 11, 1.6, 10.6),
     ...[8.5, 72.5, 136.5, 200.5].map((x, i): Part => ({
       art: [{ kind: 'bay', x, y: 24, w: 4 * SFP_PITCH + 0.3, h: 11.4 }],
-      sockets: rowSfp(x + 0.7, 24.8, SFP_PITCH, { w: SFP_W, h: 9.8 }, numbered('sfp-sfpplus', 1 + i * 4, 4), { y: 40.4 }, 19.6),
+      sockets: rowSfp(x + 0.7, 24.8, SFP_PITCH, { w: SFP_W, h: 9.8 }, numbered('sfp-sfpplus', 1 + i * 4, 4), { y: 40.4 }, 20.4, cageSpeed),
     })),
     consoleStack(264, 8.4, 27, 'ETH'),
     { kind: 'button', x: 288, y: 31 }, { kind: 'text', x: 288.6, y: 39.4, text: 'RESET', size: 2.6 },
@@ -169,7 +178,7 @@ const PANELS: Record<string, FrontPanelShape> = {
     {
       art: [{ kind: 'line', x: 43, y: 40.6, w: 82.6 }, { kind: 'text', x: 43, y: 43.2, text: 'SFP', size: 2.2, anchor: 'start' },
         { kind: 'line', x: 127.6, y: 40.6, w: 65.6 }, { kind: 'text', x: 127.6, y: 43.2, text: 'SFP+', size: 2.2, anchor: 'start' }],
-      sockets: rowSfp(43, 26.6, 16.9, { w: 15, h: 10.8 }, [...numbered('sfp', 1, 5), ...numbered('sfp-sfpplus', 1, 4).map(([k, n]): [string, string] => [k, `${n}+`])], { y: 23.6 }, 22.4),
+      sockets: rowSfp(43, 26.6, 16.9, { w: 15, h: 10.8 }, [...numbered('sfp', 1, 5), ...numbered('sfp-sfpplus', 1, 4).map(([k, n]): [string, string] => [k, `${n}+`])], { y: 23.6 }, 22.4, cageSpeed),
     },
     { kind: 'button', x: 14.5, y: 32.4 }, { kind: 'text', x: 14.5, y: 28.4, text: 'RESET', size: 2.2 },
   ),

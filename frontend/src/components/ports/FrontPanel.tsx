@@ -1,5 +1,6 @@
 import { useId, type MouseEvent, type ReactNode } from 'react';
 import type { FrontPanelShape, PanelArt, SocketShape } from '../../utils/frontPanels';
+import type { SpeedBand } from '../../utils/portSpeedColors';
 import type { GlyphState, ModuleFace } from './PortGlyph';
 
 /** A port in its socket, ready to draw. */
@@ -7,6 +8,8 @@ export interface PanelPortView {
   id: string;
   state: GlyphState;
   title: string;
+  /** The speed its link negotiated, which colours its lights; null without a link or a known speed. */
+  speed?: SpeedBand | null;
   /** Errors or low optic light: the socket's edge and the "!" take this colour. */
   tone?: string | null;
   module?: ModuleFace | null;
@@ -79,6 +82,7 @@ function Lamp({ x, y, shape, on, color = GREEN, ids }: { x: number; y: number; s
 
 function Socket({ s, box, view, label, ids }: { s: SocketShape; box: Box; view: PanelPortView | null; label: string; ids: Ids }) {
   const { x, y, w, h } = box;
+  const lit = view?.speed?.color ?? GREEN;
   const up = view?.state === 'up', off = view?.state === 'disabled';
   const lx = s.lx + (x + w / 2) - (s.x + s.w / 2);
   const top = Math.min(y, s.ly - 3.4), bottom = Math.max(y + h, s.ly + 1);
@@ -94,8 +98,8 @@ function Socket({ s, box, view, label, ids }: { s: SocketShape; box: Box; view: 
           {s.kind === 'rj45' ? <>
             <rect x={x} y={y} width={w} height={h} rx={0.5} fill={`url(#${ids.metal})`} />
             <Jack x={x + 1.5} y={y + 0.8} w={w - 3} h={h - 1.6} up={up} />
-            {view && [[x + 0.6, GREEN], [x + w - 2.8, AMBER]].map(([cx, color]) => (
-              <Lamp key={color} x={Number(cx) + 1.1} y={y + 1.5} shape="square" on={up} color={String(color)} ids={ids} />
+            {view && [[x + 0.6, lit], [x + w - 2.8, AMBER]].map(([cx, color]) => (
+              <Lamp key={cx} x={Number(cx) + 1.1} y={y + 1.5} shape="square" on={up} color={String(color)} ids={ids} />
             ))}
           </> : <>
             <rect x={x} y={y} width={w} height={h} rx={0.4} fill="var(--panel-hole)" />
@@ -106,7 +110,13 @@ function Socket({ s, box, view, label, ids }: { s: SocketShape; box: Box; view: 
         </g>
         <rect x={x} y={y} width={w} height={h} rx={0.5} fill="none" stroke={edge} strokeWidth={view?.tone ? 1 : up ? 0.75 : 0.35}
           strokeDasharray={off ? '1.4 1' : undefined} />
-        {s.leds?.map((l) => <Lamp key={l.x} {...l} x={l.x + lx - s.lx} on={up} ids={ids} />)}
+        {s.leds?.map((l) => (
+          <g key={l.x}>
+            <Lamp x={l.x + lx - s.lx} y={l.y} shape={l.shape} on={up && (!l.speed || l.speed === view?.speed?.label)}
+              color={s.leds!.length > 1 && !l.speed ? GREEN : lit} ids={ids} />
+            {s.leds!.length > 1 && <text x={l.x} y={l.y - 2.1} textAnchor="middle" fontFamily={MONO} fontSize={2.3} fill="var(--panel-print)">{l.speed ?? 'ACT'}</text>}
+          </g>
+        ))}
       </g>
       <text x={lx} y={s.ly} textAnchor="middle" fontFamily={MONO} fontSize={label.length > 5 ? 2.8 : 3.7} fontWeight={up ? 700 : 500}
         fill={up ? 'var(--panel-print-strong)' : 'var(--panel-print)'}>{label}</text>

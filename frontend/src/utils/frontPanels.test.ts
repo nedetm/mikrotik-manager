@@ -36,3 +36,13 @@ describe('front panels to scale', () => {
     expect(panelScale(1600, 200)).toBe(3.4);
   });
 });
+
+describe('speed lights', () => {
+  const speedLed = (model: string, key: string) => frontPanelFor(model)!.sockets.find((s) => s.key === key)!.leds!.map((l) => l.speed);
+  it('has a second light for the full speed of the cage, where the unit has one', () => {
+    expect(speedLed('CRS310-1G-5S-4S+', 'sfp1')).toEqual([undefined, '1G']);
+    expect(speedLed('CRS310-1G-5S-4S+', 'sfp-sfpplus1')).toEqual([undefined, '10G']);
+    expect(speedLed('CRS317-1G-16S+', 'sfp-sfpplus9')).toEqual([undefined, '10G']);
+    expect(speedLed('CRS328-4C-20S-4S+', 'sfp1')).toEqual([undefined]);
+  });
+});
