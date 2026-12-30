@@ -7,6 +7,30 @@ rc.19), and now the stable line on `main` and the `:latest` images
 1.0 ended with 1.0.46: it gets no more updates, security fixes included, so update to 1.1
 ([Upgrading from 1.0](#upgrading-from-10)).
 
+## 1.1.50
+
+- **Changes on a slow device no longer show an error while they go through.** Many device changes, such as logging for a
+  firewall rule, NAT, VLANs and routes, gave up after 30 seconds, though checking, applying and verifying can take longer.
+  They now wait up to 4 minutes. From Discussion #85, reported by trackersoft.
+- **A device no longer stays busy after the browser gives up on a change.** Closing the tab or timing out part-way let a second
+  change start beside the first, and could then refuse every change to that device for 10 minutes. The device is now
+  held until the change has finished, then freed.
+
+Updating changes nothing in the database.
+
+## 1.1.49
+
+- **Long-term releases aren't marked for CVEs they already fixed.** MikroTik often fixes the same CVE in both lines,
+  but only the newer one was read, so 7.24.8 showed CVEs that 7.24.7 had fixed and was told to go to 7.25.2. Each device
+  is now checked against its own line first. A CVE that MikroTik names only in a newer line still shows
+  ([security](security.md#routeros-vulnerabilities)).
+  From #764, reported by cybr4nx.
+- **Stable releases aren't cleared by a long-term fix.** 7.25.1 could show no CVEs because the older 7.24.7 had the
+  fix, when stable only got it in 7.25.2. **Some devices may show CVEs they didn't before**, and the CVE alert can fire for them.
+
+Both take full effect at the next daily check, or when you choose **Check now** on the Security page. Updating changes
+nothing in the database.
+
 ## 1.1.48
 
 - **A failed update check no longer counts as an available update.** When a device had no latest version to report, any
