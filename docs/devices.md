@@ -782,6 +782,18 @@ a small chart of them when there were any, or "0 errors · 0 drops in this range
 none (#402). They're kept apart from the throughput so a few
 aren't flattened by gigabit traffic. Drops are counted from 1.1.0-beta.26 on.
 
+### Unused ports
+
+**Unused ports**, beside **Table** on the Devices page, lists the ports without a link on the
+devices the filters leave, the longest unused first, with each port's comment, when it was last up
+and the SFP module still in it. Choose **30**, **90** or **180 days** to leave out ports that were
+up more recently. **Export CSV** saves the list as shown.
+
+RouterOS forgets when a port was last up each time it reboots, so MikroMan keeps it, read with the
+slow poll. A port that hasn't been up since MikroMan first saw it, or since the device booted if
+that was earlier, says **Not since** that time: it may have been unused for longer. An empty QSFP
+cage is one port. Devices read over SNMP are left out.
+
 ### A port's MTU
 
 A port's edit form takes its MTU, from 576 up to what the port's hardware takes. RouterOS calls

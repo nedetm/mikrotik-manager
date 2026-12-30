@@ -1107,6 +1107,10 @@ ALTER TABLE interfaces ADD COLUMN IF NOT EXISTS sfp_present BOOLEAN;
 ALTER TABLE interfaces ADD COLUMN IF NOT EXISTS sfp_type VARCHAR(48);
 ALTER TABLE interfaces ADD COLUMN IF NOT EXISTS sfp_connector VARCHAR(48);
 ALTER TABLE interfaces ADD COLUMN IF NOT EXISTS sfp_vendor VARCHAR(64);
+-- When a physical port was last up, and for one that never was, how far back
+-- that's known (utils/portUse). RouterOS forgets both when it reboots.
+ALTER TABLE interfaces ADD COLUMN IF NOT EXISTS last_up_at TIMESTAMPTZ;
+ALTER TABLE interfaces ADD COLUMN IF NOT EXISTS watched_since TIMESTAMPTZ;
 -- RouterOS update channel (#162). update_channel is an override set in the
 -- manager (NULL = follow the fleet setting); reported_update_channel is what the
 -- device last said it was on, read during each update check.

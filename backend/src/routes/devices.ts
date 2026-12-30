@@ -67,6 +67,7 @@ import { runHealthCheck } from '../services/healthCheck';
 import { buildSegments, summarise, summariseBands } from '../utils/lteDwell';
 import { siteScopeDevices, siteScopeByDevice, siteList, andSite } from '../utils/siteScope';
 import { activeSite, targetSite } from '../middleware/site';
+import { portsDown, type PortDownRow } from '../utils/portUse';
 import { resolveSiteChoice } from '../services/deviceSite';
 import { romonSettingFor, romonChecks, romonSetParams } from '../services/romon';
 import { updateChecks, cveChecks, markAndScore, type PostureCheck } from '../utils/postureScore';
@@ -279,6 +280,20 @@ router.delete('/security/suppressions/:id', requireWrite, async (req, res) => {
   const deviceId = gone[0]?.device_id;
   await query(`DELETE FROM device_live_cache WHERE kind = 'posture'${deviceId ? ' AND device_id = $1' : ''}`, deviceId ? [deviceId] : []);
   res.status(204).end();
+});
+
+// GET /api/devices/ports-down — every physical port without a link, and when it
+// was last up. Registered before /:id, which would take the name as an id.
+router.get('/ports-down', async (req, res) => {
+  const inScope = siteScopeDevices(activeSite(req), 'd');
+  const rows = await query<PortDownRow>(`
+    SELECT i.device_id, d.name AS device_name, i.name, i.default_name, i.running, i.disabled,
+           i.comment, i.sfp_present, i.sfp_type, i.sfp_vendor,
+           i.last_up_at, i.watched_since
+      FROM interfaces i JOIN devices d ON d.id = i.device_id
+     WHERE i.type = 'ether' AND i.default_name IS NOT NULL ${inScope ? `AND ${inScope}` : ''}
+     ORDER BY d.name, i.id`);
+  res.json(portsDown(rows).map(({ running: _running, ...port }) => port));
 });
 
 // GET /api/devices/discovered — unresolved MikroTik neighbors from topology_links.

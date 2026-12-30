@@ -1,3 +1,4 @@
+import UnusedPorts from '../components/ports/UnusedPorts';
 import { useDateTimeFormat } from '../hooks/useDateTimeFormat';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent } from 'react';
 import { usesApiTls } from '../utils/apiTls';
@@ -108,6 +109,12 @@ const LOGIN_TITLE: Record<LoginKind, string> = {
   both: 'Password for the API, verified SSH key for SSH',
 };
 
+type DevicesView = 'table' | 'unused';
+const VIEWS: { view: DevicesView; label: string; title: string }[] = [
+  { view: 'table', label: 'Table', title: 'The devices as a table' },
+  { view: 'unused', label: 'Unused ports', title: 'The devices’ ports without a link, and when each was last up' },
+];
+
 export default function DevicesPage() {
   const { formatDateTime, formatTime } = useDateTimeFormat();
   const navigate = useNavigate();
@@ -173,6 +180,16 @@ export default function DevicesPage() {
     setSearchParams(prev => {
       const next = new URLSearchParams(prev);
       if (t) next.set('type', t); else next.delete('type');
+      return next;
+    }, { replace: true });
+  };
+  // ?view=unused: those devices' ports without a link, longest unused first.
+  const rawView = searchParams.get('view');
+  const view: DevicesView = rawView === 'unused' ? 'unused' : 'table';
+  const setView = (v: DevicesView) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);
+      if (v === 'table') next.delete('view'); else next.set('view', v);
       return next;
     }, { replace: true });
   };
@@ -515,13 +532,27 @@ export default function DevicesPage() {
             </FilterSelect>
           </>
         )}
-        <div className="ml-auto">
-          <ColumnPicker prefs={colPrefs} onChange={setColPrefs} />
+        <div className="ml-auto flex items-center gap-2">
+          {/* The same devices as rows, or their unused ports. */}
+          <span role="radiogroup" aria-label="View" style={{ display: 'flex', border: '1px solid var(--line)', borderRadius: 6, padding: 1 }}>
+            {VIEWS.map(({ view: v, label, title }) => (
+              <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => setView(v)}
+                title={title}
+                className="mono text-[11px]"
+                style={{ padding: '2px 8px', borderRadius: 4, border: 0, cursor: 'pointer',
+                  background: view === v ? 'var(--surface-3)' : 'transparent', color: view === v ? 'var(--ink)' : 'var(--ink-3)' }}>
+                {label}
+              </button>
+            ))}
+          </span>
+          {view === 'table' && <ColumnPicker prefs={colPrefs} onChange={setColPrefs} />}
         </div>
       </FilterBar>
 
+      {view === 'unused' && !isLoading && <UnusedPorts devices={filtered} />}
+
       {/* Device table */}
-      {isLoading ? (
+      {view !== 'table' ? null : isLoading ? (
         <div className="flex items-center justify-center h-48" style={{ color: 'var(--ink-4)' }}>Loading…</div>
       ) : filtered.length === 0 ? (
         <div className="card p-12 flex flex-col items-center gap-4 text-center">

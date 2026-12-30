@@ -151,6 +151,8 @@ import { probeUserManager, USER_MANAGER_RECHECK_MS } from '../userManager';
 import { cachePairs, due as dnsPairsDue, writeCachePairs } from '../dns/dnsCacheStore';
 import { poolSize, usedPerPool } from '../../utils/dhcpPools';
 import { recordOptics } from '../opticLevels';
+import { recordPortUse } from '../portUse';
+import { readPortUse } from '../../utils/portUse';
 import { routeOf } from '../jumpHosts';
 import { firewallMenu, type FirewallFamily } from '../../utils/firewallFamily';
 import { smsMessages, messagesFrom, SMS_ID, type SmsMessage } from '../../utils/lteSms';
@@ -1547,6 +1549,14 @@ export class DeviceCollector {
           console.error(`[${this.device.name}] Failed to insert interface ${name}:`, insertErr);
         }
       }
+
+      const d = this.device as unknown as { time_zone_name?: string | null; gmt_offset?: string | null; boot_at?: string | Date | null };
+      const bootAt = d.boot_at ? new Date(d.boot_at) : null;
+      await recordPortUse(
+        this.device.id,
+        readPortUse(ifaces, { timeZoneName: d.time_zone_name, gmtOffset: d.gmt_offset }, bootAt),
+        bootAt,
+      ).catch((e) => console.warn(`[${this.device.name}] Port use not stored:`, (e as Error).message));
 
       // Drop rows for interfaces removed on the device (deleted VLAN/bridge/bond).
       // Safe: /interface/print above throws on failure, so reaching this point
