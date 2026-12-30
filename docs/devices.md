@@ -747,7 +747,8 @@ links on any of them. Every lane is always listed in the port table below.
 Some models have their layout built in, so the faceplate matches the panel without any setting:
 CRS354-48P-4S+2Q+, CRS510-8XS-2XQ, CRS317-1G-16S+, CRS328-24P-4S+, CCR2216-1G-12XS-2XQ and
 CRS518-16XS-2XQ (#288). The CRS328-4C-20S-4S+, CRS326-24S+2Q+, CRS317-1G-16S+ and
-CRS310-1G-5S-4S+ are drawn socket by socket, in the order of the real panel. Other models use the generic layout.
+CRS310-1G-5S-4S+ are drawn as their real front, to scale: every
+socket where it is on the unit and as big as it is there, with the module or cable that's in it. Other models use the generic layout.
 
 Their serial console socket is drawn too, so the panel is easy to recognize. It isn't a network port, so it
 can't be selected and shows no state.

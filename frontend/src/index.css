@@ -68,6 +68,22 @@
     --port-jack:         #2a2d33;
     --port-module:       #c2c8d0;
     --port-frame-off:    #b9b6ad;
+    /* The panels drawn to scale (FrontPanel): MikroTik's light grey case. */
+    --panel-face-hi:      #f3f3f1;
+    --panel-face-lo:      #dcdcd9;
+    --panel-edge:         #b4b3ae;
+    --panel-shine:        0.8;
+    --panel-metal-hi:     #c9cdd3;
+    --panel-metal-lo:     #a4a9b1;
+    --panel-cage:         #d6dade;
+    --panel-rim:          #6f747c;
+    --panel-hole:         #1c1e22;
+    --panel-lamp:         #7d828a;
+    --panel-module-hi:    #dfe3e8;
+    --panel-module-lo:    #a9b0b9;
+    --panel-plug:         #d9e2ec;
+    --panel-print:        #6b6d70;
+    --panel-print-strong: #1f2124;
 
     /* ── status ── */
     /* The "everything's healthy" dot on the dashboard: a vibrant green, as
@@ -119,21 +135,37 @@
     --accent-fg:   #0e0f12;
 
     /* ── port faceplate ── */
-    --faceplate-from:    #0a0c0e;
-    --faceplate-to:      #13171a;
-    --faceplate-border:  #2a2e35;
-    --faceplate-inset:   #1f2329;
+    --faceplate-from:    #2f333b;
+    --faceplate-to:      #23272d;
+    --faceplate-border:  #4b515b;
+    --faceplate-inset:   #1b1e23;
     --port-up-bg:        #1c2918;
     --port-up-border:    #3b6f3a;
     --port-down-bg:      #291417;
     --port-down-border:  #5b2024;
-    --port-metal-hi:     #c3c9d1;
-    --port-metal-lo:     #6b727c;
-    --port-metal-off-hi: #7a8089;
-    --port-metal-off-lo: #3d4249;
+    --port-metal-hi:     #8d95a1;
+    --port-metal-lo:     #5a616c;
+    --port-metal-off-hi: #565d68;
+    --port-metal-off-lo: #3f454e;
     --port-jack:         #0b0c0e;
     --port-module:       #a3abb6;
-    --port-frame-off:    #4a4f57;
+    --port-frame-off:    #15171b;
+    /* The same panels in the dark: a graphite case, lighter than the card it's on. */
+    --panel-face-hi:      #343941;
+    --panel-face-lo:      #262a31;
+    --panel-edge:         #4b515b;
+    --panel-shine:        0.1;
+    --panel-metal-hi:     #59606b;
+    --panel-metal-lo:     #434953;
+    --panel-cage:         #8b939f;
+    --panel-rim:          #12141799;
+    --panel-hole:         #0a0b0d;
+    --panel-lamp:         #23262c;
+    --panel-module-hi:    #a9b1bc;
+    --panel-module-lo:    #6f7782;
+    --panel-plug:         #b9c4d1;
+    --panel-print:        #9aa1ac;
+    --panel-print-strong: #f1f3f6;
 
     /* ── status ── */
     --healthy-rgb: 52 230 120;
@@ -178,8 +210,12 @@
     --surface-3:   #19191c;
     --line:        #26262a;
     --line-soft:   #18181b;
-    --faceplate-from: #050506;
-    --faceplate-to:   #0c0c0e;
+    --faceplate-from: #26262a;
+    --faceplate-to:   #1a1a1d;
+    --panel-face-hi:  #2b2b2f;
+    --panel-face-lo:  #1e1e21;
+    --panel-metal-hi: #55555c;
+    --panel-metal-lo: #3e3e44;
   }
 
   body {

@@ -1,0 +1,189 @@
+/**
+ * Front panels drawn to scale: where every socket is on the box, in
+ * millimetres from its top left corner, measured on MikroTik's own front
+ * photos against the size in the specifications.
+ *
+ * Which port is in which socket stays in faceplateModels' MODEL_LAYOUTS; the
+ * keys here are the ones placeOnPanel gives its sockets.
+ */
+export type SocketKind = 'sfp' | 'rj45' | 'qsfp';
+
+export interface SocketShape {
+  key: string;
+  kind: SocketKind;
+  /** The opening. */
+  x: number; y: number; w: number; h: number;
+  /** The lower of two stacked sockets, mounted upside down. */
+  flip?: boolean;
+  /** The printed name, centred on `lx`, with its baseline at `ly`. */
+  label: string; lx: number; ly: number;
+  /** Its link lights, where the box has them outside the socket. */
+  leds?: { x: number; y: number; shape: 'up' | 'down' | 'square' }[];
+}
+
+/** Everything on the panel that isn't a socket. */
+export type PanelArt =
+  /** The metal the sockets of a block sit in. */
+  | { kind: 'bay'; x: number; y: number; w: number; h: number }
+  | { kind: 'text'; x: number; y: number; text: string; size?: number; anchor?: 'start' | 'end'; vertical?: boolean }
+  | { kind: 'frame'; x: number; y: number; w: number; h: number }
+  | { kind: 'line'; x: number; y: number; w: number }
+  /** A cooling slot, slanted: `dx` is how far its top is from its bottom. */
+  | { kind: 'slot'; x: number; y: number; h: number; dx: number; w: number }
+  | { kind: 'button'; x: number; y: number }
+  | { kind: 'usb'; x: number; y: number; w: number; h: number };
+
+export interface FrontPanelShape {
+  width: number;
+  height: number;
+  sockets: SocketShape[];
+  art: PanelArt[];
+  /** Where the model's name is printed: its right edge and baseline. */
+  name: { x: number; y: number; size: number };
+}
+
+const U = 44;
+/** An SFP cage's opening, and the distance from one cage to the next. */
+const SFP_W = 13.3, SFP_H = 9.4, SFP_PITCH = 14.4;
+const TOP = 9.6, BOTTOM = 25.2;
+
+const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+interface Part { sockets: SocketShape[]; art: PanelArt[] }
+
+/** Stacked SFP cages, 2 4 6 8 over 1 3 5 7, with their lights between the rows. */
+function stackedSfp(x: number, names: [key: string, label: string][], type?: string): Part {
+  const columns = names.length / 2;
+  const w = columns * SFP_PITCH;
+  return {
+    art: [
+      { kind: 'bay', x, y: TOP - 0.7, w: w + 0.3, h: BOTTOM + SFP_H - TOP + 1.4 },
+      ...(type ? [{ kind: 'text' as const, x: x + w + 3.2, y: U / 2, text: type, size: 2.6, vertical: true }] : []),
+    ],
+    sockets: names.map(([key, label], i) => {
+      const upper = i % 2 === 1;
+      const sx = x + 0.7 + Math.floor(i / 2) * SFP_PITCH, mid = sx + SFP_W / 2;
+      return {
+        key, kind: 'sfp', x: sx, y: upper ? TOP : BOTTOM, w: SFP_W, h: SFP_H, flip: !upper,
+        label, lx: mid, ly: upper ? 7.4 : 39.6,
+        leds: [{ x: mid + (upper ? -2.6 : 2.6), y: (TOP + SFP_H + BOTTOM) / 2, shape: upper ? 'up' : 'down' }],
+      };
+    }),
+  };
+}
+
+const numbered = (prefix: string, first: number, count: number): [string, string][] =>
+  range(count).map((i) => [`${prefix}${first + i}`, String(first + i)]);
+
+/** The console over the management port, in one metal frame. */
+function consoleStack(x: number, y: number, h: number, label: string): Part {
+  const w = 16.6, jack = (h - 1.4) / 2 - 1.4;
+  return {
+    art: [{ kind: 'bay', x, y, w, h }],
+    sockets: [
+      { key: 'console', kind: 'rj45', x: x + 1.2, y: y + 0.9, w: w - 2.4, h: jack, label: 'CONSOLE', lx: x + w / 2, ly: y - 1.4 },
+      { key: 'ether1', kind: 'rj45', x: x + 1.2, y: y + h - 0.9 - jack, w: w - 2.4, h: jack, flip: true, label, lx: x + w / 2, ly: y + h + 4 },
+    ],
+  };
+}
+
+/** One row of SFP cages with an ACT and a speed light over each. */
+function rowSfp(x: number, y: number, pitch: number, size: { w: number; h: number }, names: [string, string][], label: { y: number }, ledY: number): SocketShape[] {
+  return names.map(([key, text], i) => {
+    const sx = x + i * pitch, mid = sx + size.w / 2;
+    return {
+      key, kind: 'sfp', x: sx, y, ...size, label: text, lx: mid, ly: label.y,
+      leds: [{ x: mid - pitch * 0.31, y: ledY, shape: 'square' }, { x: mid + pitch * 0.31, y: ledY, shape: 'square' }],
+    };
+  });
+}
+
+function panel(width: number, name: FrontPanelShape['name'], ...parts: (Part | PanelArt)[]): FrontPanelShape {
+  const out: FrontPanelShape = { width, height: U, sockets: [], art: [], name };
+  for (const p of parts) {
+    if ('sockets' in p) { out.sockets.push(...p.sockets); out.art.push(...p.art); } else out.art.push(p);
+  }
+  return out;
+}
+
+const slots = (x: number, count: number, y: number, h: number): PanelArt[] =>
+  range(count).map((i) => ({ kind: 'slot', x: x + i * 4.7, y, h, dx: h * 0.3, w: 2.6 }));
+
+/** The CRS310's slots: sets of slanted bars, each set leaning the other way. */
+const wovenSlots = (x: number, sets: number): PanelArt[] => range(sets).flatMap((s) =>
+  range(3).map((i): PanelArt => ({ kind: 'slot', x: x + s * 13.8 + i * 4.3, y: 5.6, h: 9.4, dx: s % 2 ? -5.4 : 5.4, w: 1.5 })));
+
+const combo = (n: number, side: 'sfp' | 'copper'): [string, string] => [`combo${n}-${side}`, `${n}${side === 'sfp' ? 'F' : 'T'}`];
+
+const PANELS: Record<string, FrontPanelShape> = {
+  'CRS328-4C-20S-4S+': panel(443, { x: 437, y: 11.5, size: 5 },
+    stackedSfp(18, numbered('sfp', 1, 8), 'SFP'),
+    stackedSfp(87.5, numbered('sfp', 9, 8), 'SFP'),
+    stackedSfp(158.5, [...numbered('sfp', 17, 4), ...[1, 2, 3, 4].map((n) => combo(n, 'sfp'))], 'SFP'),
+    // The line around the combo ports starts between cages 20 and 2F.
+    { kind: 'frame', x: 187.5, y: 2.6, w: 79, h: 39.4 },
+    { kind: 'text', x: 224.5, y: 7.4, text: 'COMBO', size: 3 },
+    {
+      art: [{ kind: 'bay', x: 229, y: 8.9, w: 33.4, h: 26.4 }],
+      sockets: [1, 2, 3, 4].map((n) => {
+        const upper = n % 2 === 0, x = 230.2 + Math.floor((n - 1) / 2) * 16, [key, label] = combo(n, 'copper');
+        return { key, kind: 'rj45', x, y: upper ? 9.8 : 22.8, w: 14.8, h: 11.6, flip: !upper, label, lx: x + 7.4, ly: upper ? 7.4 : 39.6 };
+      }),
+    },
+    stackedSfp(274.5, numbered('sfp-sfpplus', 1, 4), 'SFP+'),
+    {
+      art: [{ kind: 'bay', x: 316, y: 22, w: 17, h: 13.3 }],
+      sockets: [{ key: 'console', kind: 'rj45', x: 317.1, y: 22.9, w: 14.8, h: 11.6, label: 'CONSOLE', lx: 324.5, ly: 39.6 }],
+    },
+    { kind: 'button', x: 341, y: 30.5 }, { kind: 'text', x: 341, y: 39.6, text: 'RESET', size: 2.6 },
+    { kind: 'button', x: 351, y: 30.5 }, { kind: 'text', x: 351, y: 39.6, text: 'MODE', size: 2.6 },
+  ),
+  'CRS326-24S+2Q+': panel(443, { x: 437, y: 11.5, size: 5 },
+    stackedSfp(16.8, numbered('sfp-sfpplus', 1, 8), 'SFP+'),
+    stackedSfp(80, numbered('sfp-sfpplus', 9, 8), 'SFP+'),
+    stackedSfp(143.2, numbered('sfp-sfpplus', 17, 8), 'SFP+'),
+    {
+      art: [{ kind: 'bay', x: 207.4, y: TOP - 0.7, w: 20.4, h: BOTTOM + SFP_H - TOP + 1.4 }, { kind: 'text', x: 231, y: U / 2, text: 'QSFP+', size: 2.6, vertical: true }],
+      sockets: [2, 1].map((n) => ({
+        key: `qsfpplus${n}`, kind: 'qsfp', x: 208.2, y: n === 2 ? TOP : BOTTOM, w: 18.8, h: SFP_H, flip: n === 1,
+        label: String(n), lx: 217.6, ly: n === 2 ? 7.4 : 39.6,
+        leds: [{ x: n === 2 ? 212.6 : 222.6, y: (TOP + SFP_H + BOTTOM) / 2, shape: n === 2 ? 'up' : 'down' }],
+      })),
+    },
+    consoleStack(236, TOP - 0.7, BOTTOM + SFP_H - TOP + 1.4, 'MGMT'),
+    { kind: 'button', x: 259.5, y: 31 }, { kind: 'text', x: 260, y: 39.6, text: 'RESET', size: 2.6 },
+    { kind: 'usb', x: 267, y: 20, w: 7, h: 15.3 },
+  ),
+  'CRS317-1G-16S+': panel(443, { x: 437, y: 11.5, size: 5 },
+    ...slots(31, 7, 1.6, 10.6), ...slots(77, 11, 1.6, 10.6), ...slots(141, 11, 1.6, 10.6), ...slots(205, 11, 1.6, 10.6),
+    ...[8.5, 72.5, 136.5, 200.5].map((x, i): Part => ({
+      art: [{ kind: 'bay', x, y: 24, w: 4 * SFP_PITCH + 0.3, h: 11.4 }],
+      sockets: rowSfp(x + 0.7, 24.8, SFP_PITCH, { w: SFP_W, h: 9.8 }, numbered('sfp-sfpplus', 1 + i * 4, 4), { y: 40.4 }, 19.6),
+    })),
+    consoleStack(264, 8.4, 27, 'ETH'),
+    { kind: 'button', x: 288, y: 31 }, { kind: 'text', x: 288.6, y: 39.4, text: 'RESET', size: 2.6 },
+  ),
+  'CRS310-1G-5S-4S+': panel(200, { x: 194.5, y: 14, size: 3 },
+    ...wovenSlots(43.5, 8),
+    consoleStack(23.6, 9.4, 27.4, 'ETH'),
+    {
+      art: [{ kind: 'line', x: 43, y: 40.6, w: 82.6 }, { kind: 'text', x: 43, y: 43.2, text: 'SFP', size: 2.2, anchor: 'start' },
+        { kind: 'line', x: 127.6, y: 40.6, w: 65.6 }, { kind: 'text', x: 127.6, y: 43.2, text: 'SFP+', size: 2.2, anchor: 'start' }],
+      sockets: rowSfp(43, 26.6, 16.9, { w: 15, h: 10.8 }, [...numbered('sfp', 1, 5), ...numbered('sfp-sfpplus', 1, 4).map(([k, n]): [string, string] => [k, `${n}+`])], { y: 23.6 }, 22.4),
+    },
+    { kind: 'button', x: 14.5, y: 32.4 }, { kind: 'text', x: 14.5, y: 28.4, text: 'RESET', size: 2.2 },
+  ),
+};
+
+const BY_MODEL = new Map(Object.entries(PANELS).map(([k, v]) => [k.toLowerCase(), v]));
+
+/** The drawing for a model, by the name RouterOS reports, with or without its RM or IN ending. */
+export function frontPanelFor(model: string | null | undefined): FrontPanelShape | undefined {
+  const m = (model ?? '').trim().toLowerCase();
+  return BY_MODEL.get(m) ?? BY_MODEL.get(m.replace(/-?(rm|in)$/, ''));
+}
+
+/** Pixels per millimetre that fit a panel in `avail` px: never too small to click, nor blown up. */
+export function panelScale(avail: number, width: number): number {
+  return Math.min(3.4, Math.max(1.7, avail / width));
+}
