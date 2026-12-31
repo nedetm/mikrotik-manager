@@ -588,7 +588,7 @@ function OpticSection({ deviceId, portName, optic, dropDb, chartHeight = 110 }: 
   );
 }
 
-/** The speeds this port and the module in it can be set to, read from the device. */
+/** The speeds this port can be set to, read from the device, with those of the module in it first. */
 function SpeedSelect({ deviceId, portName, value, onChange }: {
   deviceId: number; portName: string; value: string; onChange: (speed: string) => void;
 }) {
@@ -596,10 +596,16 @@ function SpeedSelect({ deviceId, portName, value, onChange }: {
     queryKey: ['port-monitor', deviceId, portName],
     queryFn: () => devicesApi.getPortMonitor(deviceId, portName).then((r) => r.data),
   });
+  const options = monitor ? speedOptions(monitor) : [];
+  const ofModule = options.filter((o) => o.module), others = options.filter((o) => !o.module);
+  const items = (list: typeof options) => list.map((o) => <option key={o.value} value={o.value}>{o.label}</option>);
   return (
     <select className="input" value={value} disabled={!monitor} onChange={(e) => onChange(e.target.value)}>
       <option value="">{monitor ? '— Select speed —' : isLoading ? "Reading the port's speeds…" : "Couldn't read the port's speeds"}</option>
-      {monitor && speedOptions(monitor).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      {ofModule.length > 0 ? <>
+        <optgroup label="Reported by the module">{items(ofModule)}</optgroup>
+        {others.length > 0 && <optgroup label="Other speeds of the port">{items(others)}</optgroup>}
+      </> : items(options)}
     </select>
   );
 }

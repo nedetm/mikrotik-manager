@@ -2,17 +2,17 @@ import { describe, it, expect } from 'vitest';
 import { speedOptions } from './portSpeeds';
 
 const sfpPlus = '10M-baseT-half,10M-baseT-full,100M-baseT-half,100M-baseT-full,1G-baseT-half,1G-baseT-full,1G-baseX,2.5G-baseT,2.5G-baseX,5G-baseT,10G-baseT,10G-baseSR-LR,10G-baseCR';
-const values = (m: Record<string, string>) => speedOptions(m).map((o) => o.value);
 
 describe('speeds a port can be set to', () => {
-  it('offers only what the module in the port can do', () => {
-    expect(speedOptions({ supported: sfpPlus, 'sfp-supported': '1G-baseX' }))
-      .toEqual([{ value: '1G-baseX', label: '1 Gbps fiber (1G-baseX)' }]);
+  it('offers every speed of the port, and marks those of the module in it', () => {
+    const options = speedOptions({ supported: sfpPlus, 'sfp-supported': '1G-baseX,10G-baseSR-LR' });
+    expect(options.map((o) => o.value)).toEqual(sfpPlus.split(','));
+    expect(options.filter((o) => o.module).map((o) => o.value)).toEqual(['1G-baseX', '10G-baseSR-LR']);
   });
 
-  it('offers the port\'s own modes without a module, or with one that shares none', () => {
-    expect(values({ supported: sfpPlus })).toEqual(sfpPlus.split(','));
-    expect(values({ supported: '1G-baseX', 'sfp-supported': '25G-baseSR-LR' })).toEqual(['1G-baseX']);
+  it('marks none without a module, or with one that shares no speed', () => {
+    expect(speedOptions({ supported: sfpPlus }).some((o) => o.module)).toBe(false);
+    expect(speedOptions({ supported: '1G-baseX', 'sfp-supported': '25G-baseSR-LR' })).toEqual([{ value: '1G-baseX', label: '1 Gbps fiber (1G-baseX)' }]);
   });
 
   it('names the medium and half duplex', () => {
