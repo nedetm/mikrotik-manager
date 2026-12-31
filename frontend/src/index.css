@@ -450,3 +450,8 @@
     box-shadow: 0 0 0 2px rgb(var(--healthy-rgb) / 0.2), 0 0 8px rgb(var(--healthy-rgb) / 0.6);
   }
 }
+
+/* A drawn panel's activity light: uneven, as traffic is. */
+@keyframes panel-lamp-activity { 0%, 38%, 52%, 100% { opacity: 1; } 42%, 48%, 74%, 82% { opacity: 0.15; } 78% { opacity: 0.8; } }
+.panel-lamp-activity { animation: panel-lamp-activity 1.6s steps(1, end) infinite; }
+@media (prefers-reduced-motion: reduce) { .panel-lamp-activity { animation: none; } }

@@ -71,12 +71,12 @@ function Jack({ x, y, w, h, up }: Box & { up: boolean }) {
 
 interface Ids { module: string; glow: string; metal: string; face: string }
 
-function Lamp({ x, y, shape, on, color = GREEN, ids }: { x: number; y: number; shape: 'up' | 'down' | 'square'; on: boolean; color?: string; ids: Ids }) {
+function Lamp({ x, y, shape, on, color = GREEN, blink, ids }: { x: number; y: number; shape: 'up' | 'down' | 'square'; on: boolean; color?: string; blink?: boolean; ids: Ids }) {
   const draw = (extra: object) => shape === 'square'
     ? <rect x={x - 1.2} y={y - 1.1} width={2.4} height={2.2} rx={0.3} {...extra} />
-    : <path d={shape === 'up' ? `M${x - 1.7} ${y + 1.4} L${x} ${y - 1.5} L${x + 1.7} ${y + 1.4} Z` : `M${x - 1.7} ${y - 1.4} L${x} ${y + 1.5} L${x + 1.7} ${y - 1.4} Z`} {...extra} />;
+    : <path d={shape === 'up' ? `M${x - 1.2} ${y + 1.1} L${x} ${y - 1.2} L${x + 1.2} ${y + 1.1} Z` : `M${x - 1.2} ${y - 1.1} L${x} ${y + 1.2} L${x + 1.2} ${y - 1.1} Z`} {...extra} />;
   return on
-    ? <>{draw({ fill: color, opacity: 0.6, filter: `url(#${ids.glow})` })}{draw({ fill: color })}</>
+    ? <>{draw({ fill: 'var(--panel-lamp)' })}<g className={blink ? 'panel-lamp-activity' : undefined}>{draw({ fill: color, opacity: 0.6, filter: `url(#${ids.glow})` })}{draw({ fill: color })}</g></>
     : draw({ fill: 'var(--panel-lamp)' });
 }
 
@@ -97,8 +97,9 @@ function Socket({ s, box, view, label, ids }: { s: SocketShape; box: Box; view: 
           {s.kind === 'rj45' ? <>
             <rect x={x} y={y} width={w} height={h} rx={0.5} fill={`url(#${ids.metal})`} />
             <Jack x={x + 1.5} y={y + 0.8} w={w - 3} h={h - 1.6} up={up} />
-            {view && [[x + 0.6, lit], [x + w - 2.8, AMBER]].map(([cx, color]) => (
-              <Lamp key={cx} x={Number(cx) + 1.1} y={y + 1.5} shape="square" on={up} color={String(color)} ids={ids} />
+            {/* The left light flickers with traffic, the right one is steady with a link. */}
+            {view && [[x + 0.6, lit], [x + w - 2.8, AMBER]].map(([cx, color], i) => (
+              <Lamp key={cx} x={Number(cx) + 1.1} y={y + 1.5} shape="square" on={up} color={String(color)} blink={i === 0} ids={ids} />
             ))}
           </> : <>
             <rect x={x} y={y} width={w} height={h} rx={0.4} fill="var(--panel-hole)" />
@@ -112,8 +113,8 @@ function Socket({ s, box, view, label, ids }: { s: SocketShape; box: Box; view: 
         {s.leds?.map((l) => (
           <g key={l.x}>
             <Lamp x={l.x + lx - s.lx} y={l.y} shape={l.shape} on={up && (!l.speed || l.speed === view?.speed?.label)}
-              color={s.leds!.length > 1 && !l.speed ? GREEN : lit} ids={ids} />
-            {s.leds!.length > 1 && <text x={l.x} y={l.y - 2.1} textAnchor="middle" fontFamily={MONO} fontSize={2.3} fill="var(--panel-print)">{l.speed ?? 'ACT'}</text>}
+              color={l.shape === 'square' && !l.speed ? GREEN : lit} ids={ids} />
+            {l.shape === 'square' && <text x={l.x} y={l.y - 2.1} textAnchor="middle" fontFamily={MONO} fontSize={2.3} fill="var(--panel-print)">{l.speed ?? 'ACT'}</text>}
           </g>
         ))}
       </g>

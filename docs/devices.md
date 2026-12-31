@@ -749,8 +749,8 @@ CRS354-48P-4S+2Q+, CRS510-8XS-2XQ, CRS317-1G-16S+, CRS328-24P-4S+, CCR2216-1G-12
 CRS518-16XS-2XQ (#288). The CRS328-4C-20S-4S+, CRS326-24S+2Q+, CRS317-1G-16S+ and
 CRS310-1G-5S-4S+ are drawn as their real front, to scale: every
 socket where it is on the unit and as big as it is there, with the module or cable that's in it.
-A port's light takes the color of the speed it linked at, listed above the panel. Where the unit has two lights over a
-cage, **ACT** is lit with a link and **1G** or **10G** only at that speed. Other models use the generic layout.
+A port's light takes the color of the speed it linked at, listed above the panel. Where the unit has two lights for a
+cage, the first is lit with a link and the second only at the cage's full speed (1G or 10G). Other models use the generic layout.
 
 Their serial console socket is drawn too, so the panel is easy to recognize. It isn't a network port, so it
 can't be selected and shows no state.

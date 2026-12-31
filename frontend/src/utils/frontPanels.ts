@@ -57,7 +57,11 @@ const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 interface Part { sockets: SocketShape[]; art: PanelArt[] }
 
-/** Stacked SFP cages, 2 4 6 8 over 1 3 5 7, with their lights between the rows. */
+/** The full speed of a cage, which its second light stands for. */
+const cageSpeed = (key: string) => (key.startsWith('sfp-sfpplus') ? '10G' : '1G');
+
+/** Stacked SFP cages, 2 4 6 8 over 1 3 5 7, with two lights per port between the rows:
+ * ▼▲▼▲ in each column, the ▼ for the cage below. The second is lit at full speed only. */
 function stackedSfp(x: number, names: [key: string, label: string][], type?: string): Part {
   const columns = names.length / 2;
   const w = columns * SFP_PITCH;
@@ -72,7 +76,9 @@ function stackedSfp(x: number, names: [key: string, label: string][], type?: str
       return {
         key, kind: 'sfp', x: sx, y: upper ? TOP : BOTTOM, w: SFP_W, h: SFP_H, flip: !upper,
         label, lx: mid, ly: upper ? 7.4 : 39.6,
-        leds: [{ x: mid + (upper ? -2.6 : 2.6), y: (TOP + SFP_H + BOTTOM) / 2, shape: upper ? 'up' : 'down' }],
+        leds: (upper ? [-1.8, 3.9] : [-4.3, 1.4]).map((dx, n) => ({
+          x: mid + dx, y: (TOP + SFP_H + BOTTOM) / 2, shape: upper ? 'up' as const : 'down' as const, ...(n === 1 && { speed: cageSpeed(key) }),
+        })),
       };
     }),
   };
@@ -92,9 +98,6 @@ function consoleStack(x: number, y: number, h: number, label: string): Part {
     ],
   };
 }
-
-/** The full speed of a cage, which its second light stands for. */
-const cageSpeed = (key: string) => (key.startsWith('sfp-sfpplus') ? '10G' : '1G');
 
 /** One row of SFP cages with an ACT and a speed light over each: the second is lit at full speed only. */
 function rowSfp(x: number, y: number, pitch: number, size: { w: number; h: number }, names: [string, string][], label: { y: number }, ledY: number, speedOf: (key: string) => string): SocketShape[] {
