@@ -84,6 +84,7 @@
     --panel-plug:         #d9e2ec;
     --panel-print:        #6b6d70;
     --panel-print-strong: #1f2124;
+    --panel-print-red: #c0342b;
 
     /* ── status ── */
     /* The "everything's healthy" dot on the dashboard: a vibrant green, as
@@ -166,6 +167,7 @@
     --panel-plug:         #b9c4d1;
     --panel-print:        #9aa1ac;
     --panel-print-strong: #f1f3f6;
+    --panel-print-red: #ff7a75;
 
     /* ── status ── */
     --healthy-rgb: 52 230 120;

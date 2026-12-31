@@ -118,8 +118,8 @@ function Socket({ s, box, view, label, ids }: { s: SocketShape; box: Box; view: 
           </g>
         ))}
       </g>
-      <text x={lx} y={s.ly} textAnchor="middle" fontFamily={MONO} fontSize={label.length > 5 ? 2.8 : 3.7} fontWeight={up ? 700 : 500}
-        fill={up ? 'var(--panel-print-strong)' : 'var(--panel-print)'}>{label}</text>
+      <text x={lx} y={s.ly} textAnchor="middle" fontFamily={MONO} fontSize={label.length > 7 ? 2.6 : label.length > 5 ? 3 : 3.7} fontWeight={up ? 700 : 500}
+        fill={s.red ? 'var(--panel-print-red)' : up ? 'var(--panel-print-strong)' : 'var(--panel-print)'}>{label}</text>
       {view && view.watts && view.watts > 0 ? <>
         <rect x={x + w / 2 - 3.6} y={y + h / 2 - 1.9} width={7.2} height={3.8} rx={0.9} fill="#f59e0b" />
         <text x={x + w / 2} y={y + h / 2 + 1.1} textAnchor="middle" fontSize={3} fontWeight={800} fill="#1a1205" fontFamily="system-ui">{view.watts.toFixed(0)}W</text>
@@ -138,12 +138,14 @@ function Art({ a, ids }: { a: PanelArt; ids: Ids }): ReactNode {
   switch (a.kind) {
     case 'bay': return <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={0.6} fill={`url(#${ids.metal})`} stroke="var(--panel-rim)" strokeWidth={0.4} />;
     case 'text': return (
-      <text x={a.x} y={a.y} textAnchor={a.anchor ?? 'middle'} fontFamily={MONO} fontSize={a.size ?? 3} fill="var(--panel-print)"
+      <text x={a.x} y={a.y} textAnchor={a.anchor ?? 'middle'} fontFamily={MONO} fontSize={a.size ?? 3} fill={a.red ? 'var(--panel-print-red)' : 'var(--panel-print)'}
         transform={a.vertical ? `rotate(-90 ${a.x} ${a.y})` : undefined}>{a.text}</text>
     );
     case 'frame': return <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={0.8} fill="none" stroke="var(--panel-print)" strokeWidth={0.4} />;
-    case 'line': return <rect x={a.x} y={a.y} width={a.w} height={0.35} fill="var(--panel-print)" />;
+    case 'line': return <rect x={a.x} y={a.y} width={a.w} height={0.35} fill={a.red ? 'var(--panel-print-red)' : 'var(--panel-print)'} />;
     case 'slot': return <line x1={a.x + Math.max(0, a.dx)} y1={a.y} x2={a.x + Math.max(0, -a.dx)} y2={a.y + a.h} stroke="var(--panel-hole)" strokeWidth={a.w} strokeLinecap="butt" />;
+    case 'cut': return <path transform={`translate(${a.x} ${a.y})`} d={a.d} fill="var(--panel-hole)" />;
+    case 'recess': return <path transform={`translate(${a.x} ${a.y})`} d={a.d} fill="var(--panel-print)" fillOpacity={0.13} stroke="var(--panel-print)" strokeOpacity={0.45} strokeWidth={0.3} />;
     case 'button': return <circle cx={a.x} cy={a.y} r={1.9} fill="var(--panel-hole)" stroke="var(--panel-rim)" strokeWidth={0.5} />;
     case 'usb': return <>
       <rect x={a.x} y={a.y} width={a.w} height={a.h} rx={0.4} fill="var(--panel-hole)" stroke="var(--panel-cage)" strokeWidth={0.7} />

@@ -23,6 +23,8 @@ export interface SocketShape {
   flip?: boolean;
   /** The printed name, centred on `lx`, with its baseline at `ly`. */
   label: string; lx: number; ly: number;
+  /** Named in red on the box, as the CRS310 does for SFP+. */
+  red?: boolean;
   /** Its link lights, where the box has them outside the socket. */
   leds?: PanelLed[];
 }
@@ -31,11 +33,13 @@ export interface SocketShape {
 export type PanelArt =
   /** The metal the sockets of a block sit in. */
   | { kind: 'bay'; x: number; y: number; w: number; h: number }
-  | { kind: 'text'; x: number; y: number; text: string; size?: number; anchor?: 'start' | 'end'; vertical?: boolean }
+  | { kind: 'text'; x: number; y: number; text: string; size?: number; anchor?: 'start' | 'end'; vertical?: boolean; red?: boolean }
   | { kind: 'frame'; x: number; y: number; w: number; h: number }
-  | { kind: 'line'; x: number; y: number; w: number }
+  | { kind: 'line'; x: number; y: number; w: number; red?: boolean }
   /** A cooling slot, slanted: `dx` is how far its top is from its bottom. */
   | { kind: 'slot'; x: number; y: number; h: number; dx: number; w: number }
+  /** An outline in its own millimetres from x, y: cut through the metal, or pressed into it. */
+  | { kind: 'cut' | 'recess'; x: number; y: number; d: string }
   | { kind: 'button'; x: number; y: number }
   | { kind: 'usb'; x: number; y: number; w: number; h: number };
 
@@ -119,12 +123,30 @@ function panel(width: number, name: FrontPanelShape['name'], ...parts: (Part | P
   return out;
 }
 
-const slots = (x: number, count: number, y: number, h: number): PanelArt[] =>
-  range(count).map((i) => ({ kind: 'slot', x: x + i * 4.7, y, h, dx: h * 0.3, w: 2.6 }));
+/** The CRS317's cooling slots over a block at `x`, in the pressed outline they share. `x0` is the first slot's foot. */
+function vent(x: number, outline: string, x0: number, count: number, more: string[] = []): PanelArt[] {
+  const slots = range(count).map((i) => `M${(x0 + i * 4.66).toFixed(2)} 13.3 l3 -10.2 h2.6 l-3 10.2 Z`);
+  return [{ kind: 'recess', x, y: 0, d: outline }, { kind: 'cut', x, y: 0, d: [...slots, ...more].join(' ') }];
+}
+/** The short slots where an outline narrows to a strip. */
+const shortSlots = (x0: number, count: number, y: number) => range(count).map((i) => `M${(x0 + i * 4.66).toFixed(2)} ${y + 2.3} l0.6 -2.3 h2.4 l-0.6 2.3 Z`);
 
-/** The CRS310's slots: sets of slanted bars, each set leaning the other way. */
-const wovenSlots = (x: number, sets: number): PanelArt[] => range(sets).flatMap((s) =>
-  range(3).map((i): PanelArt => ({ kind: 'slot', x: x + s * 13.8 + i * 4.3, y: 5.6, h: 9.4, dx: s % 2 ? -5.4 : 5.4, w: 1.5 })));
+/** The CRS310's slots: bars at 45° in a weave that repeats every 16.9 mm, with a square hole where one ends. */
+const wovenSlots = (x: number, y: number): PanelArt[] => {
+  const bar = (left: number, top: number, h: number, dx: number): PanelArt => ({ kind: 'slot', x: x + left, y: y + top, h, dx, w: 1.3 });
+  const hole = (cx: number, cy: number) => bar(cx - 0.45, cy - 0.45, 0.9, 0.9);
+  return [
+    hole(1.7, 1.9), bar(2, 1.8, 4.6, 4.3),
+    ...range(7).flatMap((n) => {
+      const at = 16.9 * n;
+      return [
+        bar(at + 2.2, 1.8, 9, 8.6), bar(at + 6.4, 6.1, 4.7, 4.4), bar(at + 10.8, 8.3, 2.5, 2.3), hole(at + 15.2, 10.6),
+        bar(at + 12.5, 3.9, 5, -4.9), bar(at + 14.7, 1.7, 4.9, -4.9), bar(at + 19.1, 1.7, 2.7, -2.6), hole(at + 23.6, 1.8),
+      ].filter((b) => !('dx' in b) || b.x + Math.abs(b.dx) < x + 126.5);
+    }),
+    bar(120.5, 5.4, 5.4, 5.2), hole(125.7, 10.6),
+  ];
+};
 
 const combo = (n: number, side: 'sfp' | 'copper'): [string, string] => [`combo${n}-${side}`, `${n}${side === 'sfp' ? 'F' : 'T'}`];
 
@@ -169,21 +191,27 @@ const PANELS: Record<string, FrontPanelShape> = {
     { kind: 'usb', x: 267, y: 20, w: 7, h: 15.3 },
   ),
   'CRS317-1G-16S+': panel(443, { x: 437, y: 11.5, size: 5 },
-    ...slots(31, 7, 1.6, 10.6), ...slots(77, 11, 1.6, 10.6), ...slots(141, 11, 1.6, 10.6), ...slots(205, 11, 1.6, 10.6),
+    // The first outline starts as a strip and the last one runs on as one, over the console.
+    ...vent(8.5, 'M-3.2 14.6 V11.6 Q-3 10.2 -1.6 10.2 H13 C19 10.2 18 2 24 2 H57.3 L54 14.6 Z', 21, 7,
+      [...shortSlots(-2, 4, 11), 'M16.4 13.3 L17.4 10.2 L20.2 7.6 L18.9 13.3 Z']),
+    ...[72.5, 136.5].flatMap((x) => vent(x, 'M-0.3 14.6 L3.6 2 H58.4 L54.4 14.6 Z', 2.8, 11)),
+    ...vent(200.5, 'M0 14.6 L4.1 2 H89.8 V4.6 Q89.6 6.3 88 6.3 H64 C58 6.3 58 14.6 53.2 14.6 Z', 3.3, 11,
+      [...shortSlots(62.2, 6, 3.1), 'M56.2 9.4 L58.2 3.1 H60.8 L59.8 6.2 Z']),
     ...[8.5, 72.5, 136.5, 200.5].map((x, i): Part => ({
       art: [{ kind: 'bay', x, y: 24, w: 4 * SFP_PITCH + 0.3, h: 11.4 }],
-      sockets: rowSfp(x + 0.7, 24.8, SFP_PITCH, { w: SFP_W, h: 9.8 }, numbered('sfp-sfpplus', 1 + i * 4, 4), { y: 40.4 }, 20.4, cageSpeed),
+      sockets: rowSfp(x + 0.7, 24.8, SFP_PITCH, { w: SFP_W, h: 9.8 }, numbered('sfp-sfpplus', 1 + i * 4, 4).map(([k, n]): [string, string] => [k, `SFP+ ${n}`]), { y: 40.4 }, 20.4, cageSpeed),
     })),
-    consoleStack(264, 8.4, 27, 'ETH'),
-    { kind: 'button', x: 288, y: 31 }, { kind: 'text', x: 288.6, y: 39.4, text: 'RESET', size: 2.6 },
+    consoleStack(263.5, 10.4, 25.2, 'ETH/BOOT'),
+    { kind: 'button', x: 286, y: 31.5 }, { kind: 'text', x: 286, y: 37.6, text: 'RESET', size: 2.6 },
   ),
-  'CRS310-1G-5S-4S+': panel(200, { x: 194.5, y: 14, size: 3 },
-    ...wovenSlots(43.5, 8),
-    consoleStack(23.6, 9.4, 27.4, 'ETH'),
+  'CRS310-1G-5S-4S+': panel(200, { x: 195.5, y: 14, size: 2.5 },
+    ...wovenSlots(42.5, 3.5),
+    consoleStack(23.6, 9.4, 27.4, 'ETH / PoE in'),
     {
       art: [{ kind: 'line', x: 43, y: 40.6, w: 82.6 }, { kind: 'text', x: 43, y: 43.2, text: 'SFP', size: 2.2, anchor: 'start' },
-        { kind: 'line', x: 127.6, y: 40.6, w: 65.6 }, { kind: 'text', x: 127.6, y: 43.2, text: 'SFP+', size: 2.2, anchor: 'start' }],
-      sockets: rowSfp(43, 26.6, 16.9, { w: 15, h: 10.8 }, [...numbered('sfp', 1, 5), ...numbered('sfp-sfpplus', 1, 4).map(([k, n]): [string, string] => [k, `${n}+`])], { y: 23.6 }, 22.4, cageSpeed),
+        { kind: 'line', x: 127.6, y: 40.6, w: 65.6, red: true }, { kind: 'text', x: 127.6, y: 43.2, text: 'SFP+', size: 2.2, anchor: 'start', red: true }],
+      sockets: rowSfp(43, 26.6, 16.9, { w: 15, h: 10.8 }, [...numbered('sfp', 1, 5), ...numbered('sfp-sfpplus', 1, 4).map(([k, n]): [string, string] => [k, `${n}+`])], { y: 23.6 }, 22.4, cageSpeed)
+        .map((s) => (isPlus(s.key) ? { ...s, red: true } : s)),
     },
     { kind: 'button', x: 14.5, y: 32.4 }, { kind: 'text', x: 14.5, y: 28.4, text: 'RESET', size: 2.2 },
   ),
