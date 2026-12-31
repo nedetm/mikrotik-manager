@@ -57,18 +57,19 @@ const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 interface Part { sockets: SocketShape[]; art: PanelArt[] }
 
+const isPlus = (key: string) => key.startsWith('sfp-sfpplus');
 /** The full speed of a cage, which its second light stands for. */
-const cageSpeed = (key: string) => (key.startsWith('sfp-sfpplus') ? '10G' : '1G');
+const cageSpeed = (key: string) => (isPlus(key) ? '10G' : '1G');
 
-/** Stacked SFP cages, 2 4 6 8 over 1 3 5 7, with two lights per port between the rows:
- * ▼▲▼▲ in each column, the ▼ for the cage below. The second is lit at full speed only. */
-function stackedSfp(x: number, names: [key: string, label: string][], type?: string): Part {
+/** Stacked SFP cages, 2 4 6 8 over 1 3 5 7, with their lights between the rows: ▲▼ in a
+ * column of SFP, one per port, and ▼▲▼▲ in one of SFP+, the second of each port lit at full speed only. */
+function stackedSfp(x: number, names: [key: string, label: string][], type?: string, typeOnLeft = false): Part {
   const columns = names.length / 2;
   const w = columns * SFP_PITCH;
   return {
     art: [
       { kind: 'bay', x, y: TOP - 0.7, w: w + 0.3, h: BOTTOM + SFP_H - TOP + 1.4 },
-      ...(type ? [{ kind: 'text' as const, x: x + w + 3.2, y: U / 2, text: type, size: 2.6, vertical: true }] : []),
+      ...(type ? [{ kind: 'text' as const, x: typeOnLeft ? x - 1.4 : x + w + 3.2, y: U / 2, text: type, size: 2.6, vertical: true }] : []),
     ],
     sockets: names.map(([key, label], i) => {
       const upper = i % 2 === 1;
@@ -76,7 +77,7 @@ function stackedSfp(x: number, names: [key: string, label: string][], type?: str
       return {
         key, kind: 'sfp', x: sx, y: upper ? TOP : BOTTOM, w: SFP_W, h: SFP_H, flip: !upper,
         label, lx: mid, ly: upper ? 7.4 : 39.6,
-        leds: (upper ? [-1.8, 3.9] : [-4.3, 1.4]).map((dx, n) => ({
+        leds: (isPlus(key) ? (upper ? [-1.8, 3.9] : [-4.3, 1.4]) : [upper ? -1.7 : 1.7]).map((dx, n) => ({
           x: mid + dx, y: (TOP + SFP_H + BOTTOM) / 2, shape: upper ? 'up' as const : 'down' as const, ...(n === 1 && { speed: cageSpeed(key) }),
         })),
       };
@@ -142,7 +143,8 @@ const PANELS: Record<string, FrontPanelShape> = {
         return { key, kind: 'rj45', x, y: upper ? 9.8 : 22.8, w: 14.8, h: 11.6, flip: !upper, label, lx: x + 7.4, ly: upper ? 7.4 : 39.6 };
       }),
     },
-    stackedSfp(274.5, numbered('sfp-sfpplus', 1, 4), 'SFP+'),
+    { kind: 'text', x: 264.9, y: U / 2, text: 'GIGABIT ETH', size: 2.2, vertical: true },
+    stackedSfp(274.5, numbered('sfp-sfpplus', 1, 4), 'SFP+', true),
     {
       art: [{ kind: 'bay', x: 316, y: 22, w: 17, h: 13.3 }],
       sockets: [{ key: 'console', kind: 'rj45', x: 317.1, y: 22.9, w: 14.8, h: 11.6, label: 'CONSOLE', lx: 324.5, ly: 39.6 }],

@@ -43,7 +43,7 @@ describe('speed lights', () => {
     expect(speedLed('CRS310-1G-5S-4S+', 'sfp1')).toEqual([undefined, '1G']);
     expect(speedLed('CRS310-1G-5S-4S+', 'sfp-sfpplus1')).toEqual([undefined, '10G']);
     expect(speedLed('CRS317-1G-16S+', 'sfp-sfpplus9')).toEqual([undefined, '10G']);
-    expect(speedLed('CRS328-4C-20S-4S+', 'sfp1')).toEqual([undefined, '1G']);
+    expect(speedLed('CRS328-4C-20S-4S+', 'sfp1')).toEqual([undefined]);
     expect(speedLed('CRS328-4C-20S-4S+', 'sfp-sfpplus4')).toEqual([undefined, '10G']);
   });
 });
