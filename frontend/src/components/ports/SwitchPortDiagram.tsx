@@ -33,6 +33,7 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import clsx from 'clsx';
 import { portMtuError, portMtuMax } from '../../utils/mtu';
+import { speedOptions } from '../../utils/portSpeeds';
 
 /** Move-dialog targets that aren't bridge names (#258). */
 const NEW_BRIDGE = '\u0000new';
@@ -584,6 +585,22 @@ function OpticSection({ deviceId, portName, optic, dropDb, chartHeight = 110 }: 
         </div>
       )}
     </>
+  );
+}
+
+/** The speeds this port and the module in it can be set to, read from the device. */
+function SpeedSelect({ deviceId, portName, value, onChange }: {
+  deviceId: number; portName: string; value: string; onChange: (speed: string) => void;
+}) {
+  const { data: monitor, isLoading } = useQuery({
+    queryKey: ['port-monitor', deviceId, portName],
+    queryFn: () => devicesApi.getPortMonitor(deviceId, portName).then((r) => r.data),
+  });
+  return (
+    <select className="input" value={value} disabled={!monitor} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{monitor ? '— Select speed —' : isLoading ? "Reading the port's speeds…" : "Couldn't read the port's speeds"}</option>
+      {monitor && speedOptions(monitor).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
   );
 }
 
@@ -2219,22 +2236,8 @@ export default function SwitchPortDiagram({ deviceId, deviceName, deviceModel, a
                   {editForm.auto_negotiation === false && (
                     <div>
                       <label className="label">Speed</label>
-                      <select
-                        className="input"
-                        value={editForm.speed}
-                        onChange={(e) => setEditForm((f) => ({ ...f, speed: e.target.value }))}
-                      >
-                        <option value="">— Select speed —</option>
-                        <option value="10Mbps">10 Mbps</option>
-                        <option value="100Mbps">100 Mbps</option>
-                        <option value="1Gbps">1 Gbps</option>
-                        <option value="2.5Gbps">2.5 Gbps</option>
-                        <option value="5Gbps">5 Gbps</option>
-                        <option value="10Gbps">10 Gbps</option>
-                        <option value="25Gbps">25 Gbps</option>
-                        <option value="40Gbps">40 Gbps</option>
-                        <option value="100Gbps">100 Gbps</option>
-                      </select>
+                      <SpeedSelect deviceId={deviceId} portName={editingPort.name} value={editForm.speed}
+                        onChange={(speed) => setEditForm((f) => ({ ...f, speed }))} />
                     </div>
                   )}
                   {/* Flow Control */}
