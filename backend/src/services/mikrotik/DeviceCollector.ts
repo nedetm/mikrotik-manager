@@ -26,6 +26,7 @@ import { Point } from '@influxdata/influxdb-client';
 import { AntennaAlignmentReader } from './antennaAlignment';
 import { verifyDeviceSerial, IdentityMismatchError } from '../identityPins';
 import { fit, normalizeMac } from '../../utils/fit';
+import { portChanges, type StoredPort } from '../../utils/portChanges';
 import { rosDurationSeconds } from '../../utils/rosDuration';
 import { guestSsidTag, legacyAuthTypes, legacyProfileName, legacyProfileParams } from './legacySecurity';
 import { decrypt } from '../../utils/crypto';
@@ -1240,9 +1241,50 @@ export class DeviceCollector {
       }
 
       await writeApi.flush().catch((e) => console.error('InfluxDB flush error:', e));
+      await this.updateChangedPorts(stats);
       await this.collectInterfaceErrors(stats);
     } catch (err) {
       console.error(`[${this.device.name}] Failed to collect interface traffic:`, err);
+    }
+  }
+
+  /**
+   * Port state between full reads: the fast poll already sees each link go up
+   * or down, so store it now instead of up to five minutes later. Only the
+   * ports that changed are asked for their speed and module.
+   */
+  private async updateChangedPorts(stats: Record<string, string>[]): Promise<void> {
+    try {
+      const stored = await query<StoredPort>(
+        `SELECT name, type, running, disabled, config_json->>'link-downs' AS link_downs FROM interfaces WHERE device_id = $1`,
+        [this.device.id]
+      );
+      const changes = portChanges(stored, stats);
+      if (changes.length === 0) return;
+      const monitorByName = await this.collectEthernetMonitor(changes.filter((c) => c.ether).map((c) => c.name));
+      for (const c of changes) {
+        const mon = monitorByName.get(c.name);
+        const patch = { running: String(c.running), disabled: String(c.disabled), ...(c.linkDowns !== null && { 'link-downs': c.linkDowns }) };
+        await query(
+          `UPDATE interfaces SET running = $3, disabled = $4,
+             config_json = COALESCE(config_json, '{}'::jsonb) || $5::jsonb,
+             link_rate = CASE WHEN $6 THEN $7 WHEN $3 THEN link_rate END,
+             sfp_present = CASE WHEN $6 THEN $8 ELSE sfp_present END,
+             sfp_type = CASE WHEN $6 THEN $9 ELSE sfp_type END,
+             sfp_connector = CASE WHEN $6 THEN $10 ELSE sfp_connector END,
+             sfp_vendor = CASE WHEN $6 THEN $11 ELSE sfp_vendor END,
+             updated_at = NOW()
+           WHERE device_id = $1 AND name = $2`,
+          [
+            this.device.id, c.name, c.running, c.disabled, JSON.stringify(patch), !!mon,
+            mon?.['rate'] || null,
+            mon && 'sfp-module-present' in mon ? mon['sfp-module-present'] === 'true' : null,
+            mon?.['sfp-type'] || null, mon?.['sfp-connector-type'] || null, mon?.['sfp-vendor-part-number'] || null,
+          ]
+        );
+      }
+    } catch (err) {
+      console.warn(`[${this.device.name}] Port state not updated:`, (err as Error).message);
     }
   }
 

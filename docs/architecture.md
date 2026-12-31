@@ -29,7 +29,7 @@ delays a fast one:
 
 | Cycle | Default | Collects |
 |---|---|---|
-| Fast | 30s | Reachability, CPU, memory, traffic counters, clients |
+| Fast | 30s | Reachability, CPU, memory, traffic counters, clients, and ports whose link changed |
 | Slow | 5min | Interfaces, VLANs, addresses, neighbours, STP, wireless, CAPsMAN |
 | Logs | 60s | Device log entries, feeding log alerts |
 | Config snapshot | 60min | `/export`, deduplicated by content hash |
