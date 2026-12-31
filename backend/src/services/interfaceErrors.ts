@@ -57,7 +57,7 @@ export async function recordInterfaceCounters(
 /** The last hour of events, for one device or the fleet. */
 async function recentEvents(deviceIds?: number[]): Promise<(ErrorEvent & { device_id: number })[]> {
   const params: unknown[] = [];
-  let where = `at > NOW() - INTERVAL '1 hour'`;
+  let where = `at > NOW() - INTERVAL '1 hour' AND NOT cleared`;
   if (deviceIds) { params.push(deviceIds); where += ` AND device_id = ANY($1::int[])`; }
   return query<ErrorEvent & { device_id: number }>(
     `SELECT device_id, interface, EXTRACT(EPOCH FROM NOW() - at)::int AS ago_sec,
@@ -66,6 +66,15 @@ async function recentEvents(deviceIds?: number[]): Promise<(ErrorEvent & { devic
             other::float8 AS other, link_downs
        FROM interface_error_events WHERE ${where}`,
     params,
+  );
+}
+
+/** Stop counting what a port has had so far, for its marker and its alerts. New errors count as usual. */
+export async function clearPortErrors(deviceId: number, port: string): Promise<void> {
+  await query(
+    `UPDATE interface_error_events SET cleared = TRUE
+      WHERE device_id = $1 AND interface = $2 AND at > NOW() - INTERVAL '1 hour' AND NOT cleared`,
+    [deviceId, port],
   );
 }
 

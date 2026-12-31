@@ -97,7 +97,8 @@ only the intervals in which they grew, for a week.
 - **On the Ports tab**, a port with errors in the last 15 minutes gets a yellow outline and
   a **!**. It turns red when it reaches the `interface_errors` rate or the
   `interface_flapping` count. Hovering gives the counts, and the port's info card shows the
-  last hour broken down by kind.
+  last hour broken down by kind. **Clear errors** on that card removes the marker once the
+  cause is dealt with; new errors are counted as usual.
 - **On the dashboard**, the Operations list names the affected ports per device.
 
 The markers use the alert rules' thresholds even when the alerts themselves are off, so

@@ -617,6 +617,12 @@ function PortInfoCard({ deviceId, portName, errors, errorsPerMin = 10, flapsPerH
   // The module's details and light levels open in a window of their own, so
   // this card stays the height of the graphs beside it.
   const [moduleWindow, setModuleWindow] = useState(false);
+  const canWrite = useCanWrite();
+  const queryClient = useQueryClient();
+  const clearErrors = useMutation({
+    mutationFn: () => devicesApi.clearInterfaceErrors(deviceId, portName),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['interface-errors', deviceId] }),
+  });
   const { data: monitor, isLoading } = useQuery({
     queryKey: ['port-monitor', deviceId, portName],
     queryFn: () => devicesApi.getPortMonitor(deviceId, portName).then((r) => r.data),
@@ -673,10 +679,21 @@ function PortInfoCard({ deviceId, portName, errors, errorsPerMin = 10, flapsPerH
 
       {errors && (errors.state || errors.hour.link_downs > 0) && (
         <>
-          <div style={{ marginTop: 12, marginBottom: 8, paddingTop: 8, borderTop: '1px solid var(--line)' }}>
+          <div className="flex items-center justify-between gap-2"
+            style={{ marginTop: 12, marginBottom: 8, paddingTop: 8, borderTop: '1px solid var(--line)' }}>
             <span className="mono text-[10px] uppercase tracking-widest"
               style={{ color: errors.state === 'alert' ? 'var(--bad)' : 'var(--warn)' }}>Errors, last hour</span>
+            {canWrite && (
+              <button type="button" onClick={() => clearErrors.mutate()} disabled={clearErrors.isPending}
+                title="Clear this port's errors. New ones are counted as usual."
+                className="text-[11px] flex-shrink-0 hover:underline disabled:opacity-50" style={{ color: 'var(--accent)' }}>
+                {clearErrors.isPending ? 'Clearing…' : 'Clear errors'}
+              </button>
+            )}
           </div>
+          {clearErrors.isError && (
+            <p className="text-[11px] mb-1" style={{ color: 'var(--bad)' }}>{changeErrorText(clearErrors.error, "Couldn't clear the errors")}</p>
+          )}
           <div>
             {infoRow('FCS', errors.hour.fcs ? String(errors.hour.fcs) : undefined)}
             {infoRow('Alignment', errors.hour.align ? String(errors.hour.align) : undefined)}

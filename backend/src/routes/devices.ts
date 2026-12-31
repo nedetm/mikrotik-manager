@@ -85,7 +85,7 @@ import { upgradeDecision } from '../utils/firmwarePlan';
 import { sshHostCheck, explainSshError } from '../services/sshHostCheck';
 import { presetCaller } from '../utils/presetAccess';
 import { parseAllowedList, configuredServices, allowedFromKey, managerPeer, addressAllowed, plainApiUsers } from '../utils/ipServices';
-import { portErrorSummaries, thresholds } from '../services/interfaceErrors';
+import { clearPortErrors, portErrorSummaries, thresholds } from '../services/interfaceErrors';
 import { clientAddressListView } from '../utils/addressLists';
 import { l3hwView } from '../utils/l3hw';
 import { switchVlanView } from '../utils/switchVlans';
@@ -1019,6 +1019,16 @@ router.get('/:id/interface-errors', async (req, res) => {
     errors_per_min: t.errorsPerMin,
     flaps_per_hour: t.flapsPerHour,
   });
+});
+
+// DELETE /api/devices/:id/interface-errors/:port
+//
+// Clears a port's marker once its cause is dealt with.
+router.delete('/:id/interface-errors/:port', requireWrite, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid device id' });
+  await clearPortErrors(id, String(req.params.port));
+  return res.status(204).end();
 });
 
 // GET /api/devices/:id/optics

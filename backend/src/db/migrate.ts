@@ -1428,6 +1428,8 @@ CREATE TABLE IF NOT EXISTS interface_error_events (
   other        BIGINT NOT NULL DEFAULT 0,
   link_downs   INTEGER NOT NULL DEFAULT 0
 );
+-- Cleared by a user: no longer marks the port, but stays in the week's history.
+ALTER TABLE interface_error_events ADD COLUMN IF NOT EXISTS cleared BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS idx_interface_error_events_at ON interface_error_events (at);
 CREATE INDEX IF NOT EXISTS idx_interface_error_events_device ON interface_error_events (device_id, at);
 

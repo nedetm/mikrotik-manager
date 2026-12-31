@@ -999,6 +999,8 @@ export const devicesApi = {
     api.post<{ message: string }>(`/devices/${id}/ports/${encodeURIComponent(port)}/poe-power-cycle`,
       { seconds, ...(confirmManagement ? { confirm_management: true } : {}) }),
   getInterfaceErrors: (id: number) => api.get<InterfaceErrorsResponse>(`/devices/${id}/interface-errors`),
+  /** Clear a port's error marker; new errors count as usual. */
+  clearInterfaceErrors: (id: number, port: string) => api.delete(`/devices/${id}/interface-errors/${encodeURIComponent(port)}`),
   getOptics: (id: number) => api.get<OpticsResponse>(`/devices/${id}/optics`),
   getOpticHistory: (id: number, port: string, days = 7) =>
     api.get<OpticHistoryPoint[]>(`/devices/${id}/optics/${encodeURIComponent(port)}/history`, { params: { days } }),
